@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Platform = Literal["amazon", "flipkart", "research", "manual"]
 SourceKind = Literal["upload", "user_provided", "amazon_2023", "browser_visible", "research"]
@@ -46,23 +46,23 @@ class Product(StrictModel):
         return f"{self.platform}:{self.market}:{self.identifier}"
 
 
+def validate_evidence_url(value: str) -> str:
+    parsed = urlsplit(value)
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
+            or parsed.query or parsed.fragment or "\\" in value
+            or any(ord(char) < 33 for char in value)):
+        raise ValueError("Source URLs must be HTTPS and omit credentials, query strings and fragments")
+    return value
+
+
+EvidenceURL = Annotated[str, Field(max_length=1200), AfterValidator(validate_evidence_url)]
+
+
 class Source(StrictModel):
     kind: SourceKind
     name: str = Field(min_length=1, max_length=150)
     version: Identifier | None = None
-    url: str | None = Field(default=None, max_length=1200)
-
-    @field_validator("url")
-    @classmethod
-    def safe_reference(cls, value):
-        if value is None:
-            return value
-        parsed = urlsplit(value)
-        if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
-                or parsed.query or parsed.fragment or "\\" in value
-                or any(ord(char) < 33 for char in value)):
-            raise ValueError("Source URLs must be HTTPS and omit credentials, query strings and fragments")
-        return value
+    url: EvidenceURL | None = None
 
 
 class ReviewInput(StrictModel):
@@ -75,9 +75,7 @@ class ReviewInput(StrictModel):
     helpful_votes: int | None = Field(default=None, ge=0)
     verified_purchase: bool | None = None
     locator: str | None = Field(default=None, min_length=1, max_length=200)
-    url: str | None = Field(default=None, max_length=1200)
-
-    _safe_review_url = field_validator("url")(Source.safe_reference)
+    url: EvidenceURL | None = None
 
     @field_validator("rating", mode="before")
     @classmethod

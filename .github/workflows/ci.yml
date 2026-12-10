@@ -8,6 +8,7 @@ jobs:
   api:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python: ["3.10", "3.12"]
     steps:
@@ -31,7 +32,8 @@ jobs:
       - run: ruff check --select E9,F63,F7,F82 src/api src/intelligence eval tests/platform
       - run: pip-audit -r requirements-production.txt
   browser:
-    runs-on: ubuntu-latest
+    # Playwright 1.56.1 provides Chromium dependencies for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
