@@ -1,0 +1,30 @@
+{
+  "model": "llama3.2:latest",
+  "suite": "local Ollama on imported Amazon Reviews 2023",
+  "requests": [
+    {
+      "generation": {
+        "status": "selected",
+        "provider": "local",
+        "usage": {
+          "prompt_eval_count": 396,
+          "eval_count": 38
+        }
+      },
+      "source_verified_excerpts": 4,
+      "wall_seconds": 11.358
+    },
+    {
+      "generation": {
+        "status": "selected",
+        "provider": "local",
+        "usage": {
+          "prompt_eval_count": 225,
+          "eval_count": 15
+        }
+      },
+      "source_verified_excerpts": 2,
+      "wall_seconds": 0.764
+    }
+  ]
+}

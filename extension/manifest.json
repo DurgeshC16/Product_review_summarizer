@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Review Intelligence",
+  "version": "2.0.0",
+  "description": "Analyze reviews visible on supported marketplace pages with your local backend.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "action": {
+    "default_title": "Review Intelligence",
+    "default_popup": "popup.html"
+  }
+}

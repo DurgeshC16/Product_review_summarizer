@@ -1,0 +1,72 @@
+{
+  "data": "controlled simulation, separate cohorts with prior-day graph history",
+  "deployable": false,
+  "seed": 2026,
+  "torch_version": "2.4.1+cpu",
+  "test_coverage": 0.6313969571230982,
+  "covered_split_rows": [
+    5729,
+    1665,
+    1826
+  ],
+  "metrics": {
+    "temporal_sage": {
+      "pr_auc_ap": 0.5487258570278126,
+      "roc_auc": 0.6847946830787849,
+      "macro_f1": 0.6039588498930298,
+      "precision": 1.0,
+      "recall": 0.19700214132762311,
+      "brier": 0.1583073566376878,
+      "ece_10": 0.04085492603598999,
+      "confusion_matrix": [
+        [
+          1359,
+          0
+        ],
+        [
+          375,
+          92
+        ]
+      ]
+    },
+    "prior_product_degree": {
+      "pr_auc_ap": 0.4023690635620153,
+      "roc_auc": 0.5985010706638115,
+      "macro_f1": 0.6039588498930298,
+      "precision": 1.0,
+      "recall": 0.19700214132762311,
+      "brier": 0.1639582222896242,
+      "ece_10": 0.05403576554120596,
+      "confusion_matrix": [
+        [
+          1359,
+          0
+        ],
+        [
+          375,
+          92
+        ]
+      ]
+    },
+    "louvain_density": {
+      "pr_auc_ap": 0.255750273822563,
+      "roc_auc": 0.5,
+      "macro_f1": 0.4266875981161695,
+      "precision": 0.0,
+      "recall": 0.0,
+      "brier": 0.1933796814695787,
+      "ece_10": 0.055114513899944456,
+      "confusion_matrix": [
+        [
+          1359,
+          0
+        ],
+        [
+          467,
+          0
+        ]
+      ]
+    }
+  },
+  "wall_seconds": 11.392
+}

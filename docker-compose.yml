@@ -1,0 +1,23 @@
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      REVIEW_DATABASE_URL: sqlite:////app/data/corpus.sqlite
+      REVIEW_GENERATION: ${REVIEW_GENERATION:-off}
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL_LOCAL: ${OLLAMA_MODEL_LOCAL:-llama3.1:8b}
+      OLLAMA_MODEL_CLOUD: ${OLLAMA_MODEL_CLOUD:-gpt-oss:20b-cloud}
+    volumes:
+      - corpus:/app/data
+    restart: unless-stopped
+  ollama:
+    image: ollama/ollama:0.24.0
+    profiles: ["ollama"]
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  corpus:
+  ollama:

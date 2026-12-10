@@ -1,0 +1,78 @@
+{
+  "data": "authored synthetic retrieval diagnostic",
+  "documents": 16,
+  "queries": 12,
+  "cutoff": 5,
+  "model_family": "minilm",
+  "model_revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "vector_backend": "faiss",
+  "scores": {
+    "bm25": {
+      "all": {
+        "recall": 0.5,
+        "mrr": 0.875,
+        "ndcg": 0.567612
+      },
+      "en": {
+        "recall": 0.625,
+        "mrr": 0.8125,
+        "ndcg": 0.656229
+      },
+      "hi": {
+        "recall": 0.25,
+        "mrr": 1.0,
+        "ndcg": 0.39038
+      },
+      "mr": {
+        "recall": 0.25,
+        "mrr": 1.0,
+        "ndcg": 0.39038
+      }
+    },
+    "dense": {
+      "all": {
+        "recall": 0.75,
+        "mrr": 0.9375,
+        "ndcg": 0.770898
+      },
+      "en": {
+        "recall": 0.875,
+        "mrr": 0.90625,
+        "ndcg": 0.838005
+      },
+      "hi": {
+        "recall": 0.5,
+        "mrr": 1.0,
+        "ndcg": 0.636682
+      },
+      "mr": {
+        "recall": 0.5,
+        "mrr": 1.0,
+        "ndcg": 0.636682
+      }
+    },
+    "hybrid_diverse": {
+      "all": {
+        "recall": 0.708333,
+        "mrr": 0.958333,
+        "ndcg": 0.73831
+      },
+      "en": {
+        "recall": 0.8125,
+        "mrr": 0.9375,
+        "ndcg": 0.808291
+      },
+      "hi": {
+        "recall": 0.5,
+        "mrr": 1.0,
+        "ndcg": 0.58557
+      },
+      "mr": {
+        "recall": 0.5,
+        "mrr": 1.0,
+        "ndcg": 0.611126
+      }
+    }
+  },
+  "wall_seconds": 17.214
+}

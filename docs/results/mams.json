@@ -1,0 +1,96 @@
+{
+  "source_revision": "cddcdb0f423b3fdb2c76b70744737abed3a00d17",
+  "splits": {
+    "train": {
+      "sha256": "26ba39142b28169ebc80408294f4e27493bd1e127c6aa2e85ab4bc750bf8017a",
+      "sentences": 4297,
+      "annotations": 11186,
+      "discarded": {}
+    },
+    "val": {
+      "sha256": "5b7d225e2f9482a3814f15aed04ff8323105171a47d22d9899d871c4e0ba86ca",
+      "sentences": 500,
+      "annotations": 1332,
+      "discarded": {}
+    },
+    "test": {
+      "sha256": "f1a5f53b785335e9c57a1f82b1415026f821040b9e9662a2e467d47a54f20aa9",
+      "sentences": 500,
+      "annotations": 1336,
+      "discarded": {}
+    }
+  },
+  "task": "MAMS ATSA (English restaurant domain)",
+  "extraction": {
+    "platform_lexicon": {
+      "precision": 0.375,
+      "recall": 0.008982035928143712,
+      "f1": 0.017543859649122806,
+      "tp": 12,
+      "fp": 20,
+      "fn": 1324
+    },
+    "supervised_token_model": {
+      "precision": 0.6097303014278159,
+      "recall": 0.8630239520958084,
+      "f1": 0.7145955996281375,
+      "tp": 1153,
+      "fp": 738,
+      "fn": 183
+    }
+  },
+  "gold_span_polarity": {
+    "platform_rules": {
+      "macro_f1": 0.357975570140223,
+      "accuracy": 0.5112275449101796,
+      "confusion_matrix": [
+        [
+          20,
+          299,
+          10
+        ],
+        [
+          3,
+          582,
+          22
+        ],
+        [
+          8,
+          311,
+          81
+        ]
+      ]
+    },
+    "frozen_e5": {
+      "macro_f1": 0.5924848323812054,
+      "accuracy": 0.6055389221556886,
+      "confusion_matrix": [
+        [
+          172,
+          116,
+          41
+        ],
+        [
+          65,
+          424,
+          118
+        ],
+        [
+          34,
+          153,
+          213
+        ]
+      ]
+    }
+  },
+  "encoder_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+  "end_to_end_span_and_polarity": {
+    "precision": 0.3770491803278688,
+    "recall": 0.5336826347305389,
+    "f1": 0.4418964982956306,
+    "tp": 713,
+    "fp": 1178,
+    "fn": 623
+  },
+  "wall_seconds": 117.675
+}

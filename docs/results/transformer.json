@@ -1,0 +1,51 @@
+{
+  "task": "risk",
+  "seed": 2026,
+  "checkpoint_revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "architecture": "bert",
+  "fine_tune": false,
+  "epochs": 2,
+  "split_sizes": [
+    240,
+    240,
+    240
+  ],
+  "label_provenance": {
+    "controlled_simulation": 14760
+  },
+  "validation_calibration": {
+    "classes": [
+      0,
+      1
+    ],
+    "coef": [
+      [
+        -1.8100200365079477,
+        1.833587918714797
+      ]
+    ],
+    "intercept": [
+      0.4313655775100357
+    ]
+  },
+  "metrics": {
+    "pr_auc_ap": 0.5354382411752912,
+    "roc_auc": 0.6790123456790124,
+    "macro_f1": 0.4405594405594406,
+    "precision": 0.0,
+    "recall": 0.0,
+    "brier": 0.1553476385255524,
+    "ece_10": 0.07205851613602715,
+    "confusion_matrix": [
+      [
+        189,
+        0
+      ],
+      [
+        51,
+        0
+      ]
+    ]
+  },
+  "wall_seconds": 7.969
+}
