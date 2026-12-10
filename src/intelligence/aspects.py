@@ -7,6 +7,12 @@ ASPECTS = {
     "Performance": ("product", "performance|speed|lag|latency|प्रदर्शन|स्पीड|वेग"),
     "Build quality": ("product", "build quality|materials|plastic|finish|निर्माण|मटेरियल|बांधणी"),
     "Durability": ("product", "durability|durable|stopped working|broke|broken|cracked|टिकाऊ|टिकाऊपणा|तुटले"),
+    "Noise isolation": ("product", "noise cancellation|noise cancelling|noise isolation|noisy|anc|शोर|गोंगाट"),
+    "Camera": ("product", "camera|photos|photography|कैमरा|कॅमेरा"),
+    "Heating": ("product", "heating|overheats?|overheating|temperature|heats up|गर्म|तापते"),
+    "Cooking": ("product", "cooking|induction|cooktop|cooks|स्वयंपाक|खाना पकाना"),
+    "Gaming": ("product", "gaming|games|fps|गेमिंग"),
+    "Development": ("product", "ai/ml|machine learning|coding|development|cuda|programming|कोडिंग"),
     "Price": ("product", "price|value for money|overpriced|cost|कीमत|दाम|किंमत|महाग"),
     "Comfort": ("product", "comfort|comfortable|uncomfortable|fit|आराम|आरामदायक"),
     "Sound": ("product", "sound|audio|bass|microphone|आवाज़|आवाज|ध्वनी"),
@@ -21,6 +27,7 @@ PATTERNS = {name: (scope, re.compile(r"(?<!\w)(?:" + terms + r")(?!\w)", re.I))
 POSITIVE = set("good great excellent amazing sturdy reliable fast comfortable affordable helpful clear works "
                "अच्छा अच्छी बढ़िया शानदार तेज अच्छा अच्छी छान चांगला चांगली उत्तम वेगवान अच्छा".split())
 NEGATIVE = set("bad poor terrible cheap flimsy slow broken broke cracked uncomfortable overpriced faulty weak "
+               "overheats overheating failed failure degraded unreliable "
                "stopped खराब धीमा महंगा महाग वाईट निकृष्ट तुटले उशीर".split())
 NEGATION = set("not no never नहीं नही नको नाही".split())
 WORD = re.compile(r"[^\W_][\w\u0900-\u097f]*", re.UNICODE)

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shopping Copilot</title>
+  <link rel="stylesheet" href="panel.css">
+  <script src="connection.js" defer></script>
+  <script src="panel.js" defer></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><h1>Shopping Copilot</h1></div>
+    <button id="theme" class="quiet" type="button" aria-pressed="false">Dark mode</button>
+  </header>
+  <main>
+    <section class="current" aria-labelledby="product-title">
+      <p id="context" class="eyebrow">Current tab</p>
+      <h2 id="product-title">Open an Amazon India product</h2>
+      <p id="status" role="status" aria-live="polite">Checking the active tab…</p>
+      <label id="consent-group" class="check"><input id="permission-confirmed" type="checkbox">
+        <span>I’m permitted to send visible reviews from this page to <span id="consent-destination">my backend</span>.</span></label>
+      <div class="actions">
+        <button id="capture" type="button" disabled>Analyze this page</button>
+        <button id="refresh-tab" type="button">Check current tab</button>
+        <a id="review-page" target="_blank" rel="noopener noreferrer" hidden>Open marketplace reviews</a>
+      </div>
+    </section>
+
+    <div id="intelligence" class="workspace" hidden>
+      <section class="card" aria-labelledby="overview">
+        <div class="heading"><h2 id="overview">Review overview</h2><button id="save" class="quiet" type="button">Save product</button></div>
+        <div id="metrics" class="metrics"></div>
+        <p id="coverage" class="muted"></p>
+        <div id="highlights" class="stack"></div>
+        <a id="dashboard" target="_blank" rel="noopener noreferrer">Open advanced workspace</a>
+      </section>
+
+      <section class="card" aria-labelledby="priorities-title">
+        <h2 id="priorities-title">What matters to you?</h2>
+        <form id="intent-form">
+          <label for="intent">Describe what you’re shopping for</label>
+          <textarea id="intent" maxlength="400" rows="3"
+            placeholder="I need headphones for studying in a noisy hostel." required></textarea>
+          <button type="submit" class="quiet">Find priorities</button>
+          <p id="intent-status" role="status"></p>
+        </form>
+        <form id="priority-form" hidden>
+          <div id="priorities" class="stack"></div>
+          <label for="add-aspect">Add a priority</label>
+          <select id="add-aspect"></select>
+          <button type="submit">Apply priorities</button>
+        </form>
+        <div id="suitability" class="stack"></div>
+      </section>
+
+      <section class="card" aria-labelledby="reviews-title">
+        <h2 id="reviews-title">Find useful reviews</h2>
+        <form id="discovery-form">
+          <label for="query">Search collected reviews</label>
+          <input id="query" type="search" maxlength="400" placeholder="What is the fit like after a few hours?">
+          <details class="filters">
+            <summary>Review filters</summary>
+            <label for="opinion">Opinions</label>
+            <select id="opinion"><option value="any">All opinions</option><option value="critical">Critical reports</option><option value="positive">Positive reports</option></select>
+            <label for="aspect-filter">Aspect</label><select id="aspect-filter"><option value="">All aspects</option></select>
+            <label for="language">Review language</label><select id="language"><option value="">All languages</option></select>
+            <label for="since">Published since</label><input id="since" type="date">
+            <label class="check"><input id="verified" type="checkbox"> Verified purchase badge</label>
+            <label class="check"><input id="detailed" type="checkbox"> Detailed review (35+ content words)</label>
+            <label class="check"><input id="long-term" type="checkbox"> Reports 90+ days of use</label>
+            <label class="check"><input id="media" type="checkbox"> Review mentions available media</label>
+          </details>
+          <button class="quiet" type="submit">Find reviews</button>
+        </form>
+        <p id="review-status" role="status"></p>
+        <div id="review-results" class="stack"></div>
+        <div class="actions">
+          <button id="previous-reviews" class="quiet" type="button" hidden>Previous reviews</button>
+          <button id="more-reviews" class="quiet" type="button" hidden>More reviews</button>
+        </div>
+      </section>
+
+      <details class="card">
+        <summary>Recurring complaints and reliability</summary>
+        <div id="reliability" class="stack"></div>
+      </details>
+
+      <section class="card" aria-labelledby="qa-title">
+        <h2 id="qa-title">Ask about this product</h2>
+        <div id="conversation" class="stack" aria-live="polite"></div>
+        <form id="question-form">
+          <label for="question">Question</label>
+          <input id="question" maxlength="400" required minlength="2" placeholder="Does it still hold a charge after months of use?">
+          <label class="check"><input id="follow-up" type="checkbox"> Use the previous question as context</label>
+          <label class="check"><input id="deeper-answer" type="checkbox"> Use configured AI evidence ranking</label>
+          <button type="submit" class="quiet">Find answers</button>
+          <p id="question-status" role="status"></p>
+        </form>
+      </section>
+    </div>
+
+    <details id="connection" class="card">
+      <summary>Connection and marketplace access</summary>
+      <form id="settings">
+        <label for="backend">Backend origin</label>
+        <input id="backend" type="url" maxlength="256" required aria-describedby="origin-help">
+        <small id="origin-help">Use a private HTTPS service or a local server. HTTPS requires a backend token.</small>
+        <label for="token">Backend token</label>
+        <input id="token" type="password" maxlength="512" autocomplete="off">
+        <button type="submit">Connect</button>
+        <p id="connection-status" role="status"></p>
+      </form>
+      <div class="actions">
+        <button id="authorize-amazon" class="quiet" type="button">Allow Amazon India</button>
+        <button id="authorize-flipkart" class="quiet" type="button">Allow Flipkart</button>
+      </div>
+    </details>
+
+    <details id="catalog" class="card">
+      <summary>Browse collected products</summary>
+      <form id="catalog-search">
+        <label for="catalog-query">Product title or identifier</label>
+        <div class="inline">
+          <input id="catalog-query" type="search" maxlength="120">
+          <button class="quiet" type="submit">Search catalog</button>
+        </div>
+        <p id="catalog-status" role="status"></p>
+      </form>
+      <div id="catalog-results" class="stack"></div>
+    </details>
+
+    <section id="saved" class="card" aria-labelledby="saved-title">
+      <h2 id="saved-title">Saved products</h2>
+      <div id="saved-list" class="stack"><p class="muted">Save collected variants to compare them across tabs.</p></div>
+      <p id="compare-status" role="status"></p>
+      <div id="comparison" class="stack"></div>
+    </section>
+  </main>
+</body>
+</html>

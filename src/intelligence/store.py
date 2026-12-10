@@ -5,7 +5,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 from sqlalchemy import Column, ForeignKey, Index, Integer, JSON, MetaData, String, Table
-from sqlalchemy import create_engine, event, inspect, select, text
+from sqlalchemy import create_engine, event, inspect, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -79,7 +79,9 @@ class Corpus:
         product, source = batch.product, batch.source
         key = product.key
         collected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        reference = source.model_dump(mode="json")
+        reference = source.model_dump(mode="json", exclude={
+            name for name in ("page_number", "reported_review_total") if getattr(source, name) is None
+        })
         prepared = []
         for review in batch.reviews:
             raw = review.model_dump(mode="json")
@@ -114,12 +116,18 @@ class Corpus:
                     id=identity, product_key=key, reviewer=reviewer, timestamp=data["timestamp"], data=data
                 ).on_conflict_do_nothing().returning(reviews.c.id))
                 if new is None:
-                    existing = conn.scalar(select(reviews.c.data).where(reviews.c.id == identity))
+                    existing = conn.scalar(select(reviews.c.data).where(reviews.c.id == identity).with_for_update())
                     # Reject incompatible content under an existing source identity.
                     fields = ("rating", "timestamp", "reviewer_id")
                     if (normalized_text(existing["text"]) != normalized_text(data["text"])
                             or any(existing[field] != data[field] for field in fields)):
                         raise ValueError("Review identity conflicts with an existing record")
+                    if source.kind == "browser_visible":
+                        missing = {name: data[name] for name in
+                                   ("title", "published_date", "verified_purchase", "helpful_votes", "media_types")
+                                   if existing.get(name) is None and data[name] is not None}
+                        if missing:
+                            conn.execute(update(reviews).where(reviews.c.id == identity).values(data={**existing, **missing}))
                 inserted += int(new is not None)
                 source_link = conn.scalar(self.insert(sources).values(
                     id=source_id, review_id=identity, data=provenance

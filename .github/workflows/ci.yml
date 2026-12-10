@@ -46,7 +46,9 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: npm install --no-save --no-package-lock playwright@1.56.1
       - run: npx playwright install --with-deps chromium
-      - run: node --check dashboard/web/workspace.js && node --check extension/capture.js && node --check extension/popup.js
+      - run: |
+          node --check dashboard/web/workspace.js
+          for script in extension/*.js; do node --check "$script"; done
       - run: |
           export REVIEW_DATABASE_URL=sqlite:///data/ci.sqlite
           uvicorn src.api.main:app --port 8091 &
@@ -56,6 +58,24 @@ jobs:
           done
           node tests/browser/smoke.cjs
           node tests/browser/capture.cjs
+          node tests/browser/shopping.cjs
+      - name: Verify authenticated HTTPS extension connection
+        run: |
+          tls_dir="$(mktemp -d)"
+          openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj /CN=127.0.0.1 \
+            -addext subjectAltName=IP:127.0.0.1 -keyout "$tls_dir/key.pem" -out "$tls_dir/cert.pem" 2>/dev/null
+          export REVIEW_TEST_TLS_PIN="$(openssl x509 -in "$tls_dir/cert.pem" -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | openssl base64 -A)"
+          export REVIEW_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          export REVIEW_REQUIRE_AUTH=1 REVIEW_TEST_API_KEY="$REVIEW_API_KEY"
+          export REVIEW_TEST_ORIGIN=https://127.0.0.1:8092/ REVIEW_DATABASE_URL="sqlite:///$tls_dir/reviews.sqlite"
+          uvicorn src.api.main:app --port 8092 --ssl-certfile "$tls_dir/cert.pem" --ssl-keyfile "$tls_dir/key.pem" &
+          tls_api_pid=$!
+          trap 'kill "$tls_api_pid"' EXIT
+          for attempt in {1..25}; do
+            if curl --fail --silent --cacert "$tls_dir/cert.pem" "${REVIEW_TEST_ORIGIN}healthz"; then break; fi
+            sleep 1
+          done
+          node tests/browser/shopping.cjs
   container:
     runs-on: ubuntu-latest
     steps:

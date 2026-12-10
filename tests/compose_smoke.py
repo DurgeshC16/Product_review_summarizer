@@ -60,6 +60,12 @@ def exercise(client):
     evidence = client.get("/api/v1/reviews", params={"product_key": key, "review_id": citation_id})
     evidence.raise_for_status()
     assert evidence.json()["total"] == 1 and evidence.json()["reviews"][0]["review_id"] == citation_id
+    discovery = client.post("/api/v1/shopping/discover", json={"product_key": key, "priorities": [
+        {"aspect": "Battery life", "weight": 5, "required": True},
+    ]})
+    discovery.raise_for_status()
+    assert discovery.json()["plan"][0]["status"] == "mixed_evidence"
+    assert discovery.json()["total_reviews"] == 3
     return {"product_key": key, "job_id": identity, "dataset_version": analysis.json()["dataset_version"]}
 
 

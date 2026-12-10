@@ -8,17 +8,19 @@ from time import perf_counter
 from .aspects import PATTERNS, extract_aspects
 from .retrieval import retrieve
 from .schema import digest
+from .shopping import discover
 from .trust import graph_view, historical_observations, rating_statistics
 
-ANALYSIS_VERSION = "2026-12-v2"
+ANALYSIS_VERSION = "2026-12-v3"
 logger = logging.getLogger(__name__)
 
 
 def _timeline(reviews):
     days = defaultdict(list)
     for review in reviews:
-        if review["timestamp"]:
-            days[review["timestamp"][:10]].append(review)
+        day = review.get("published_date") or (review["timestamp"] or "")[:10]
+        if day:
+            days[day].append(review)
     timeline = []
     first = date.fromisoformat(min(days)) if days else None
     for day, group in sorted(days.items()):
@@ -110,7 +112,7 @@ class Intelligence:
             "evidence": retrieve(reviews, top_k=top_k),
             "timeline": _timeline(reviews), "graph": graph_view(history, key),
             "coverage": {"marketplace_review_total": None, "source_kinds": dict(source_counts),
-                         "timestamped_reviews": sum(bool(row["timestamp"]) for row in reviews),
+                         "timestamped_reviews": sum(bool(row["timestamp"] or row.get("published_date")) for row in reviews),
                          "languages": dict(Counter(row["language"] for row in reviews)),
                          "assessed_reviews": sum(row["risk"]["probability"] is not None for row in reviews)},
             "risk_distribution": dict(Counter(row["risk"]["status"] for row in reviews)),
@@ -122,7 +124,7 @@ class Intelligence:
             self.cache.put(cache_key, result)
         return result
 
-    def answer(self, key: str, query: str, top_k: int) -> dict | None:
+    def answer(self, key: str, query: str, top_k: int, use_provider: bool = True) -> dict | None:
         _, version, rows, history = self.corpus.snapshot(key)
         if not rows:
             return None
@@ -136,11 +138,12 @@ class Intelligence:
             except (OSError, ValueError, RuntimeError, ImportError) as error:
                 logger.warning("dense_retrieval_degraded error_type=%s", type(error).__name__)
                 retrieval += " (dense unavailable)"
-        candidate_budget = min(24, top_k * 2) if self.provider else top_k
+        provider = self.provider if use_provider else None
+        candidate_budget = min(24, top_k * 2) if provider else top_k
         evidence = retrieve(reviews, query=query, top_k=candidate_budget, dense=dense)
         generation = {"status": "disabled"}
-        if evidence and self.provider:
-            evidence, generation = self.provider.select(query, evidence)
+        if evidence and provider:
+            evidence, generation = provider.select(query, evidence)
         evidence = evidence[:top_k]
         findings = _question_aspects(query, reviews)
         return {"status": "evidence_found" if evidence else "no_relevant_evidence", "product_key": key,
@@ -148,3 +151,22 @@ class Intelligence:
                 "aspect_findings": findings,
                 "answer": ("These collected excerpts ranked highest for your question." if evidence
                            else "The collected reviews provide insufficient evidence for this question.")}
+
+    def shopping(self, request):
+        key = request.product_key
+        product, version, rows, history = self.corpus.snapshot(key)
+        if not rows:
+            return None
+        reviews = self.review_set(key, rows, history)
+
+        def semantic(candidates, query):
+            try:
+                positions = {row["review_id"]: index for index, row in enumerate(candidates)}
+                return {positions[identity]: score for index, score in self.dense.search(key, reviews, query, 200)
+                        if score >= .35 and (identity := reviews[index]["review_id"]) in positions}
+            except (OSError, ValueError, RuntimeError, ImportError) as error:
+                logger.warning("shopping_dense_degraded error_type=%s", type(error).__name__)
+                return {}
+
+        result = discover(reviews, request, semantic if self.dense else None)
+        return {"product": {**product, "product_key": key}, "dataset_version": version, **result}

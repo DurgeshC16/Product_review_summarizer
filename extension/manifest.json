@@ -1,19 +1,39 @@
 {
   "manifest_version": 3,
-  "name": "Review Intelligence",
-  "version": "2.0.0",
-  "description": "Analyze reviews visible on supported marketplace pages with your local backend.",
+  "name": "Review Intelligence · Shopping Copilot",
+  "version": "3.0.0",
+  "minimum_chrome_version": "116",
+  "description": "Find useful buyer experiences and compare collected review evidence for your shopping priorities.",
   "permissions": [
     "activeTab",
     "scripting",
-    "storage"
+    "storage",
+    "sidePanel"
   ],
   "host_permissions": [
     "http://127.0.0.1/*",
     "http://localhost/*"
   ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "icons": {
+    "16": "icons/review-16.png",
+    "32": "icons/review-32.png",
+    "48": "icons/review-48.png",
+    "128": "icons/review-128.png"
+  },
   "action": {
-    "default_title": "Review Intelligence",
-    "default_popup": "popup.html"
+    "default_title": "Open Shopping Copilot",
+    "default_icon": {
+      "16": "icons/review-16.png",
+      "32": "icons/review-32.png"
+    }
+  },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
   }
 }

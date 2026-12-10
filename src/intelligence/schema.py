@@ -3,7 +3,7 @@ import hashlib
 import hmac
 import re
 import unicodedata
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
@@ -63,17 +63,22 @@ class Source(StrictModel):
     name: str = Field(min_length=1, max_length=150)
     version: Identifier | None = None
     url: EvidenceURL | None = None
+    page_number: int | None = Field(default=None, ge=1, le=10000)
+    reported_review_total: int | None = Field(default=None, ge=0, le=100000000)
 
 
 class ReviewInput(StrictModel):
     review_id: str | None = Field(default=None, min_length=1, max_length=180)
     reviewer_id: str | None = Field(default=None, min_length=1, max_length=180)
     text: str = Field(min_length=1, max_length=12000)
+    title: str | None = Field(default=None, min_length=1, max_length=500)
     rating: float | None = Field(default=None, ge=1, le=5, allow_inf_nan=False)
     timestamp: datetime | None = None
+    published_date: date | None = None
     language: str | None = Field(default=None, pattern=r"^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$", max_length=30)
     helpful_votes: int | None = Field(default=None, ge=0)
     verified_purchase: bool | None = None
+    media_types: list[Literal["image", "video"]] | None = Field(default=None, max_length=2)
     locator: str | None = Field(default=None, min_length=1, max_length=200)
     url: EvidenceURL | None = None
 
@@ -96,6 +101,15 @@ class ReviewInput(StrictModel):
         if instant is not None and instant.utcoffset() is None:
             raise ValueError("Use a timestamp with an explicit time zone")
         return instant.astimezone(timezone.utc) if instant is not None else None
+
+    @field_validator("published_date", mode="before")
+    @classmethod
+    def require_calendar_day(cls, value):
+        if value is None or type(value) is date:
+            return value
+        if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+            return date.fromisoformat(value)
+        raise ValueError("Use a publication date in YYYY-MM-DD format")
 
 
 class IngestRequest(StrictModel):
@@ -132,6 +146,8 @@ class IngestRequest(StrictModel):
                 if (self.product.platform != "amazon" or ref.hostname not in hosts or ref.port is not None
                         or not re.fullmatch(r"/gp/customer-reviews/[A-Z0-9]+", ref.path)):
                     raise ValueError("Browser review link is outside the supported review namespace")
+                if review.review_id != ref.path.rsplit("/", 1)[-1]:
+                    raise ValueError("Browser review link and ID must agree")
         return self
 
 

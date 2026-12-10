@@ -225,3 +225,57 @@ def test_question_findings_use_full_corpus_and_open_exact_citations(client):
         resolved = client.get("/api/v1/reviews", params={"product_key": KEY, "review_id": item["review_id"]}).json()
         assert resolved["total"] == 1
         assert item["quotes"][0] in resolved["reviews"][0]["text"]
+
+def test_shopping_intent_and_evidence(client):
+    intent = client.post("/api/v1/shopping/intent", json={
+        "text": "I need headphones for studying in a noisy hostel, prefer comfort, under ₹5k."
+    }).json()
+    assert intent["category"] == "Headphones"
+    assert intent["use_cases"] == ["Studying"]
+    assert intent["budget"] == {"currency": "INR", "amount": 5000, "qualifier": "maximum"}
+    priorities = {entry["aspect"]: entry for entry in intent["priorities"]}
+    assert priorities["Noise isolation"]["required"] is True
+    assert priorities["Comfort"]["required"] is False
+    rows = [
+        {"text": "After 4 months the noise isolation was poor. Never blocked chatter.", "rating": 2,
+         "media_types": ["image"], "published_date": "2025-04-10", "language": "en"},
+        {"text": "Noise cancellation is excellent for hostel study and quiet conversations.", "rating": 5,
+         "verified_purchase": True, "language": "en"},
+        {"text": "The ANC is good for library conversations near my desk.", "rating": 4},
+        {"text": "The bass sounds fine in the garden.", "rating": 5},
+    ]
+    assert client.post("/api/v1/reviews", json=batch(rows)).is_success
+    payload = {"product_key": KEY, "priorities": [priorities["Noise isolation"]], "limit": 2}
+    result = client.post("/api/v1/shopping/discover", json=payload).json()
+    assert result["plan"][0]["status"] == "mixed_evidence"
+    assert result["suitability"]["verdict"] == "required_priority_concerns"
+    assert result["reported_usage"] == {"90_days_or_more": 1}
+    assert any(review["critical"] for review in result["reviews"])
+    assert all(review["risk"]["probability"] is None for review in result["reviews"])
+    assert all(any(review["quote"] in source["text"] for source in rows) for review in result["reviews"])
+    filtered = client.post("/api/v1/shopping/discover", json={
+        **payload, "opinion": "critical", "media_only": True, "long_term_only": True,
+        "published_since": "2025-04-01", "language": "en",
+    }).json()
+    assert filtered["ranked_distinct"] == 1 and filtered["reviews"][0]["rating"] == 2
+    assert client.post("/api/v1/shopping/discover", json={**payload, "product_key": "amazon:in:B000000001"}).status_code == 404
+    assert client.post("/api/v1/shopping/discover", json={**payload, "priorities": [
+        {"aspect": "Unsupported claim", "weight": 1}]}).status_code == 422
+    insufficient = client.post("/api/v1/shopping/discover", json={
+        **payload, "priorities": [{"aspect": "Camera", "weight": 5, "required": True}]}).json()
+    assert insufficient["status"] == "insufficient_evidence" and insufficient["reviews"] == []
+    assert insufficient["suitability"]["verdict"] == "insufficient_evidence"
+
+
+def test_browser_metadata_enriches_existing_review(client):
+    source = {"kind": "browser_visible", "name": "amazon.com", "url": "https://www.amazon.com/dp/B000000001"}
+    row = {"review_id": "R123", "text": "Battery life is excellent.", "rating": 4}
+    assert client.post("/api/v1/reviews", json=batch([row], source=source)).json()["inserted"] == 1
+    source = {**source, "page_number": 2, "reported_review_total": 110}
+    enriched = {**row, "published_date": "2025-04-10", "title": "Battery check", "media_types": ["image"]}
+    result = client.post("/api/v1/reviews", json=batch([enriched], source=source)).json()
+    assert result["inserted"] == 0 and result["source_links_added"] == 1
+    review = client.get("/api/v1/reviews", params={"product_key": KEY}).json()["reviews"][0]
+    assert review["published_date"] == "2025-04-10" and review["timestamp"] is None
+    assert review["title"] == "Battery check" and review["media_types"] == ["image"]
+    assert client.post("/api/v1/analysis", json={"product_key": KEY}).json()["timeline"][0]["date"] == "2025-04-10"

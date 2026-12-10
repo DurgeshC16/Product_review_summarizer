@@ -22,6 +22,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from src.intelligence.analysis import ANALYSIS_VERSION, Intelligence
 from src.intelligence.cache import AnalysisCache
 from src.intelligence.dense import DenseIndex
+from src.intelligence.shopping import DiscoveryRequest, IntentRequest, parse_intent
 from src.intelligence.ingestion import parse_upload
 from src.intelligence.jobs import JobQueue
 from src.intelligence.provider import OllamaEvidenceProvider
@@ -94,6 +95,7 @@ class AnalyzeRequest(StrictModel):
 
 class QuestionRequest(AnalyzeRequest):
     question: str = Field(min_length=2, max_length=400)
+    use_provider: bool = True
 
 
 class CompareRequest(StrictModel):
@@ -330,7 +332,7 @@ def create_app(database_url=None, api_key=None, provider=None) -> FastAPI:
 
     @app.post("/api/v1/answer", response_model=AnswerResult, dependencies=[Depends(guard)])
     def answer(request: QuestionRequest, intelligence: Intelligence = Depends(service)):
-        result = intelligence.answer(request.product_key, request.question, request.top_k)
+        result = intelligence.answer(request.product_key, request.question, request.top_k, request.use_provider)
         if result is None:
             raise HTTPException(404, "No collected reviews for this product")
         return result
@@ -346,6 +348,17 @@ def create_app(database_url=None, api_key=None, provider=None) -> FastAPI:
                 raise HTTPException(404, "A selected product has no collected reviews")
             results.append(row)
         return {"identity_resolution": "separate_variants", "products": results}
+
+    @app.post("/api/v1/shopping/intent", dependencies=[Depends(guard)])
+    def shopping_intent(request: IntentRequest):
+        return parse_intent(request.text)
+
+    @app.post("/api/v1/shopping/discover", dependencies=[Depends(guard)])
+    def shopping_discover(request: DiscoveryRequest, intelligence: Intelligence = Depends(service)):
+        result = intelligence.shopping(request)
+        if result is None:
+            raise HTTPException(404, "No collected reviews for this product")
+        return result
 
     @app.post("/api/summarize", dependencies=[Depends(guard)])
     def legacy(request: LegacyRequest, intelligence: Intelligence = Depends(service)):
