@@ -77,10 +77,29 @@ function captureVisibleReviews(mode = "collect") {
     const fraction = offer && cleanDigits(firstText(offer, '.a-price-fraction') || "");
     const price = product.market === "in" && symbol === "₹" && /^\d{1,8}$/.test(whole || "") &&
       (!fraction || /^\d{2}$/.test(fraction)) ? { currency: "INR", amount: Number(whole) + Number(fraction || "0") / 100 } : undefined;
-    const nav = [...document.querySelectorAll('a[href*="/product-reviews/"]')].map(observedUrl)
-      .find(url => url && asinIn(url.pathname)?.[2].toUpperCase() === identifier && url.pathname.includes("/product-reviews/"));
+    const sameListing = url => url && asinIn(url.pathname)?.[2].toUpperCase() === identifier &&
+      url.pathname.includes("/product-reviews/");
+    const nav = [...document.querySelectorAll('a[href*="/product-reviews/"]')].filter(visible).map(observedUrl).find(sameListing);
+    const next = listing && [...document.querySelectorAll('li.a-last:not(.a-disabled) a[href],a[rel="next"][href]')]
+      .filter(visible).map(observedUrl).find(url => {
+        if (!sameListing(url)) return false;
+        const target = url.searchParams.get("pageNumber");
+        return /^[1-9]\d{0,3}$/.test(target || "") && Number(target) === (source.page_number ?? 1) + 1;
+      });
+    let nextPage;
+    if (next) {
+      const destination = new URL("/product-reviews/" + identifier, page.origin);
+      const filters = { pageNumber: /^[1-9]\d{0,3}$/, reviewerType: /^(?:all_reviews|avp_only_reviews)$/,
+        sortBy: /^(?:recent|helpful)$/, filterByStar: /^(?:one|two|three|four|five|all)_star$/,
+        formatType: /^(?:current_format|all_formats)$/ };
+      for (const [name, accepted] of Object.entries(filters)) {
+        const filter = next.searchParams.get(name) || page.searchParams.get(name);
+        if (filter && accepted.test(filter)) destination.searchParams.set(name, filter);
+      }
+      nextPage = destination.href;
+    }
     return { product, price, blocks: document.querySelectorAll('[data-hook="review"]'),
-      reviewPage: nav ? page.origin + "/product-reviews/" + identifier : undefined,
+      reviewPage: !listing && nav ? page.origin + "/product-reviews/" + identifier : undefined, nextPage,
       read(block) {
         const variant = block.querySelector('[data-hook="format-strip"]');
         const variantId = variant && (asinIn(observedUrl(variant)?.pathname || "")?.[2] || variant.dataset.asin);
@@ -148,7 +167,8 @@ function captureVisibleReviews(mode = "collect") {
     hostname === "flipkart.com" ? flipkart() : null;
   if (!adapter) return { status: "unsupported" };
   if (adapter.status) return adapter;
-  const context = { product: adapter.product, source, review_page: adapter.reviewPage, price: adapter.price };
+  const context = { product: adapter.product, source, review_page: adapter.reviewPage,
+    next_review_page: adapter.nextPage, price: adapter.price };
   if (mode === "context") return { status: "supported", ...context };
   const reviews = [];
   const seen = new Set();

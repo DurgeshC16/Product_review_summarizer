@@ -109,13 +109,26 @@ async function run() {
     await panel.locator("#conversation blockquote").first().waitFor();
     await panel.locator("#save").evaluate(button => button.click());
     await panel.getByRole("button", { name: "Saved", exact: true }).waitFor();
+    await panel.reload();
+    await market.bringToFront();
+    await update();
+    await panel.getByText("Analysis covers 3 collected reviews.", { exact: false }).waitFor();
+    await panel.getByRole("button", { name: "Saved", exact: true }).waitFor();
+    await panel.getByLabel("Importance of Noise isolation").waitFor();
 
-    await market.goto("https://www.amazon.in/product-reviews/B000SHOP01?pageNumber=2");
+    await market.goto("https://www.amazon.in/product-reviews/B000SHOP01?sortBy=recent");
+    await update();
+    const nextLink = panel.getByRole("link", { name: "Open next review page" });
+    await nextLink.waitFor();
+    const nextAddress = await nextLink.getAttribute("href");
+    assert.equal(nextAddress, "https://www.amazon.in/product-reviews/B000SHOP01?pageNumber=2&sortBy=recent");
+    await market.goto(nextAddress);
     await update();
     await panel.getByText("Review page 2", { exact: false }).waitFor();
     await collect();
     await panel.getByText("Analysis covers 4 collected reviews.", { exact: false }).waitFor();
     await panel.getByText("added 1 to the corpus", { exact: false }).waitFor();
+    assert.equal(await panel.getByRole("link", { name: "Open next review page" }).count(), 0);
     const stored = await worker.evaluate(() => request("/api/v1/reviews?product_key=amazon:in:B000SHOP01"));
     const rows = stored.reviews;
     const dated = rows.find(row => row.published_date === "2025-04-25");

@@ -279,3 +279,18 @@ def test_browser_metadata_enriches_existing_review(client):
     assert review["published_date"] == "2025-04-10" and review["timestamp"] is None
     assert review["title"] == "Battery check" and review["media_types"] == ["image"]
     assert client.post("/api/v1/analysis", json={"product_key": KEY}).json()["timeline"][0]["date"] == "2025-04-10"
+
+@pytest.mark.parametrize(("review_text", "reported"), [
+    ("Paid extra for a warranty for 2 years.", None),
+    ("The seller said the battery would work for 6 months.", None),
+    ("It was delivered after 4 months.", None),
+    ("डिलिवरी ३ महीने के बाद हुई।", None),
+    ("After 4 months, the battery was poor.", {"reported": "After 4 months", "approximate_days": 120}),
+    ("It arrived after 3 weeks. I used it for 5 months.", {"reported": "used it for 5 months", "approximate_days": 150}),
+    ("बॅटरी वापरली ३ महिने पासून आणि काम चांगले.", {"reported": "३ महिने पासून", "approximate_days": 90}),
+    ("मी ३ महिन्यांपासून बॅटरी वापरतो.", {"reported": "३ महिन्यांपासून", "approximate_days": 90}),
+])
+def test_reported_duration_distinguishes_product_use_from_waiting(review_text, reported):
+    from src.intelligence.shopping import duration_report
+
+    assert duration_report(review_text) == reported

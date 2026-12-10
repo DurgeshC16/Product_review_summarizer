@@ -32,15 +32,23 @@ USAGE_ASPECTS = {
     "Daily cooking": ("Cooking", "Durability"),
 }
 DURATION = re.compile(
-    r"(?<!\w)(?:(?:after|for|used(?: it)? for|using(?: it)? for|been using(?: it)? for)\s+)"
+    r"(?<!\w)(?P<anchor>(?:used|using|owned|had)(?: it| this)? for|after|for)\s+"
     r"(?P<n>[1-9][0-9]{0,2})\s+(?P<unit>days?|weeks?|months?|years?)(?!\w)", re.I
 )
 DURATION_LOCAL = re.compile(
-    r"(?<!\w)(?P<n>[1-9][0-9]{0,2})\s+(?P<unit>दिन|दिवस|हफ्ते|सप्ताह|आठवडे|महीने|महिने|साल|वर्षे)"
+    r"(?<!\w)(?P<n>[1-9][0-9]{0,2})\s+(?P<unit>दिन|दिवस(?:ां)?|हफ्ते|हफ्तों|सप्ताह|आठवडे|आठवड्यां|"
+    r"महीने|महीनों|महिने|महिन्यां|साल|वर्षे|वर्षां)"
     r"\s*(?:से|पासून|के बाद|नंतर)(?!\w)"
 )
-UNITS = {"day": 1, "week": 7, "month": 30, "year": 365, "दिन": 1, "दिवस": 1, "हफ्ते": 7, "सप्ताह": 7,
-         "आठवडे": 7, "महीने": 30, "महिने": 30, "साल": 365, "वर्षे": 365}
+UNITS = {"day": 1, "week": 7, "month": 30, "year": 365, "दिन": 1, "दिवस": 1, "दिवसां": 1,
+         "हफ्ते": 7, "हफ्तों": 7, "सप्ताह": 7, "आठवडे": 7, "आठवड्यां": 7, "महीने": 30, "महीनों": 30,
+         "महिने": 30, "महिन्यां": 30, "साल": 365, "वर्षे": 365, "वर्षां": 365}
+SENTENCE_BREAK = re.compile(r"(?<=[.!?।])\s+|[\n;]+")
+NON_USE_TIME = re.compile(r"\b(?:warranty|guarantee|delivery|shipping|return window|refund|dispatch|backorder|preorder|wait(?:ed|ing)?)\b"
+                          r"|वारंटी|वॉरंटी|गारंटी|डिलिवरी|डिलिव्हरी|परतावा|डिलीवरी", re.I)
+FUTURE_USE = re.compile(r"\b(?:will|would|plan(?:ning)? to|hope to|expect(?:ed)? to)\b|करूंगा|वापरेन", re.I)
+PRODUCT_EVENT = re.compile(r"\b(?:broke|cracked|failed|lasted|stopped working|works?|worked|degraded|using|used|owned|"
+                           r"was|were|held up|wore out|faded)\b|इस्तेमाल|उपयोग|वापर|काम कर|बंद|तुटले|टिकले", re.I)
 
 
 class IntentRequest(StrictModel):
@@ -114,15 +122,25 @@ def parse_intent(text: str) -> dict:
 
 
 def duration_report(text: str) -> dict | None:
-    normalized = text.translate(str.maketrans("०१२३४५६७८९", "0123456789"))
-    match = DURATION.search(normalized) or DURATION_LOCAL.search(normalized)
-    if not match:
-        return None
-    # Use approximate days only for grouping. Never replace the reported duration.
-    unit = match["unit"].lower()
-    unit = unit.rstrip("s") if unit.isascii() else unit
-    days = int(match["n"]) * UNITS[unit]
-    return {"reported": text[match.start():match.end()], "approximate_days": days}
+    for sentence in SENTENCE_BREAK.split(text):
+        normalized = sentence.translate(str.maketrans("०१२३४५६७८९", "0123456789"))
+        matches = sorted([*DURATION.finditer(normalized), *DURATION_LOCAL.finditer(normalized)], key=lambda item: item.start())
+        if not matches or FUTURE_USE.search(normalized):
+            continue
+        observed_event = PRODUCT_EVENT.search(normalized) and (
+            any(scope == "product" and pattern.search(normalized) for scope, pattern in PATTERNS.values())
+            or re.search(r"\b(?:broke|failed|lasted|stopped working|wore out)\b|इस्तेमाल|वापर|तुटले", normalized, re.I)
+        )
+        for match in matches:
+            anchor = match.groupdict().get("anchor", "").casefold()
+            explicit_use = anchor not in {"", "after", "for"}
+            if not explicit_use and (NON_USE_TIME.search(normalized) or not observed_event):
+                continue
+            # Use approximate days only for grouping. Preserve the source wording for evidence.
+            unit = match["unit"].lower()
+            unit = unit.rstrip("s") if unit.isascii() else unit
+            return {"reported": sentence[match.start():match.end()], "approximate_days": int(match["n"]) * UNITS[unit]}
+    return None
 
 
 def _publication(row):

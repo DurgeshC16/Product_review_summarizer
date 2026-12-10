@@ -78,10 +78,12 @@ function showContext(result) {
     restricted: "The marketplace is showing an access check. Browser collection is unavailable.",
     tab_changed: "The active page changed. Select a product to continue.",
   })[result.status] || "Collect the reviews currently rendered on this page.";
-  $("review-page").hidden = !result.review_page;
-  const reviewPage = result.review_page && marketplaceTab(result.review_page);
-  if (reviewPage) $("review-page").href = reviewPage.href;
-  else $("review-page").hidden = true;
+  const reviewPage = marketplaceTab(result.next_review_page || result.review_page);
+  $("review-page").hidden = !reviewPage;
+  if (reviewPage) {
+    $("review-page").href = reviewPage.href;
+    $("review-page").textContent = result.next_review_page ? "Open next review page" : "Open marketplace reviews";
+  } else $("review-page").removeAttribute("href");
   $("consent-group").hidden = !result.product;
   captureEnabled();
 }

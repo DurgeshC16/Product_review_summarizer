@@ -95,7 +95,7 @@ async function collect(tabId) {
     warning = error.message;
   }
   return { status: warning ? "partial_import" : "ready", product: result.product, source: result.source,
-    review_page: result.review_page, coverage: result.coverage, imported: summary, warning,
+    review_page: result.review_page, next_review_page: result.next_review_page, coverage: result.coverage, imported: summary, warning,
     price: result.price ? { ...result.price, observed_at: new Date().toISOString() } : undefined };
 }
 
