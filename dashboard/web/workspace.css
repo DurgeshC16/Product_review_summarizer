@@ -65,5 +65,6 @@ progress{width:100%;accent-color:var(--accent);height:1rem}
 .graph-visual line{stroke:var(--accent);opacity:.48}
 .graph-visual circle{fill:var(--accent)}
 .graph-visual text{fill:var(--ink);font-size:10px}
+.openapi-json{max-height:28rem;overflow:auto;background:var(--soft);padding:.8rem;border-radius:8px;font-size:.82rem}
 @media(max-width:820px){.grid{grid-template-columns:1fr}.side{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:570px){.mast nav{display:none}.shell{padding-top:1.3rem}.panel{padding:.9rem}.side,.split{grid-template-columns:1fr}.metrics{gap:.3rem}.metrics>div{padding:.55rem}.filter{grid-template-columns:1fr 1fr}.heading{align-items:start}.heading button{flex-shrink:0}.mast{padding:.65rem 1rem}}

@@ -3,6 +3,10 @@ import json
 
 import httpx
 
+from src.intelligence.analysis import Intelligence
+from src.intelligence.jobs import JobQueue
+from src.intelligence.schema import IngestRequest
+
 from src.intelligence.ingestion import import_amazon
 from src.intelligence.provider import OllamaEvidenceProvider
 from src.intelligence.store import Corpus
@@ -63,3 +67,49 @@ def test_provider_rejects_out_of_context_ids_and_never_accepts_facts(monkeypatch
     selected, metadata = provider.select("grip", evidence)
     assert selected == [evidence[1]] and metadata["usage"]["eval_count"] == 9
     assert "private" not in str(requested) and "review_id" not in str(requested)
+
+
+def test_cancellation_fences_worker_result(tmp_path):
+    corpus = Corpus(f"sqlite:///{(tmp_path / 'jobs.sqlite').as_posix()}")
+    queue = JobQueue(Intelligence(corpus))
+    identity = queue.submit("manual:local:sku", 8)["id"]
+    _, lease = queue._claim()
+    assert queue.cancel(identity)["status"] == "cancelled"
+    queue._finish(identity, lease, "complete", result={"status": "completed too late"})
+    assert queue.get(identity)["status"] == "cancelled" and queue.get(identity)["result"] is None
+
+
+def test_cache_versions_change_when_reviews_change(tmp_path):
+    class Cache:
+        items = {}
+
+        def get(self, key):
+            return self.items.get(key)
+
+        def put(self, key, value):
+            self.items[key] = value
+
+    corpus = Corpus(f"sqlite:///{(tmp_path / 'cache.sqlite').as_posix()}")
+    intelligence = Intelligence(corpus, cache=Cache())
+    product = {"platform": "manual", "market": "local", "identifier": "sku"}
+    source = {"kind": "user_provided", "name": "Test"}
+    for review_text in ("Battery good", "Battery poor"):
+        corpus.ingest(IngestRequest(product=product, source=source, reviews=[{"text": review_text}]))
+        intelligence.analyze("manual:local:sku")
+    assert len(Cache.items) == 2
+    assert intelligence.analyze("manual:local:sku")["total_reviews"] == 2
+
+
+def test_answer_degrades_when_dense_model_fails(tmp_path):
+    class FailedModel:
+        def search(self, *_args):
+            raise RuntimeError("Model intentionally unavailable")
+
+    corpus = Corpus(f"sqlite:///{(tmp_path / 'dense_failure.sqlite').as_posix()}")
+    corpus.ingest(IngestRequest(product={"platform": "manual", "market": "local", "identifier": "sku"},
+                                source={"kind": "user_provided", "name": "Test"},
+                                reviews=[{"text": "Battery lasts two days."}]))
+    intelligence = Intelligence(corpus, dense=FailedModel())
+    answer = intelligence.answer("manual:local:sku", "battery", 8)
+    assert answer["retrieval"] == "BM25 with diversity (dense unavailable)"
+    assert answer["evidence"][0]["quote"] == "Battery lasts two days."

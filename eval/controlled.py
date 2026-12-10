@@ -120,7 +120,7 @@ def metrics(target, probability):
 
 
 def fit_research(rows, output: Path, seed: int):
-    from xgboost import XGBClassifier
+    from xgboost import DMatrix, XGBClassifier
     import xgboost
 
     output.mkdir(parents=True, exist_ok=True)
@@ -146,18 +146,31 @@ def fit_research(rows, output: Path, seed: int):
             available = np.isfinite(values[:, features]).any(axis=1)
             target[name] = np.where(available, probability, np.nan)
     # Fit separate masks against the validation set, including examples without graph metadata.
-    def fusion_features(results):
-        scores = np.column_stack(list(results.values()))
+    def fusion_features(results, included):
+        scores = np.column_stack([results[name] for name in included])
         return np.column_stack([np.nan_to_num(scores, nan=.5), np.isfinite(scores)])
 
-    fusion = LogisticRegression(random_state=seed).fit(fusion_features(validation), validation_y)
-    probability = fusion.predict_proba(fusion_features(test))[:, 1]
+    modalities = list(FEATURE_SETS)
+    fusion = LogisticRegression(random_state=seed).fit(fusion_features(validation, modalities), validation_y)
+    probability = fusion.predict_proba(fusion_features(test, modalities))[:, 1]
     results = {}
     for name, values in test.items():
         available = np.isfinite(values)
         results[name] = {**metrics(test_y[available], values[available]), "coverage": float(available.mean())}
     results["simple_fusion"] = metrics(test_y, np.nanmean(np.column_stack(list(test.values())), axis=1))
     results["learned_fusion"] = metrics(test_y, probability)
+    ablations = {}
+    for removed in modalities:
+        included = [name for name in modalities if name != removed]
+        partial = LogisticRegression(random_state=seed).fit(fusion_features(validation, included), validation_y)
+        ablations[f"without_{removed}"] = metrics(test_y, partial.predict_proba(fusion_features(test, included))[:, 1])
+    behavioral = models["behavior"].get_booster()
+    matrix = DMatrix(test_x[:, FEATURE_SETS["behavior"]])
+    contributions = behavioral.predict(matrix, pred_contribs=True)
+    max_reconstruction_error = float(np.max(np.abs(contributions.sum(axis=1) -
+                                                  behavioral.predict(matrix, output_margin=True))))
+    explanations = {FEATURES[feature]: float(np.abs(contributions[:, number]).mean())
+                    for number, feature in enumerate(FEATURE_SETS["behavior"])}
     attacks = defaultdict(list)
     for row, risk in zip(parts[2], probability):
         attacks[row["product"]].append({**row, "risk": {"probability": float(risk)}})
@@ -178,6 +191,9 @@ def fit_research(rows, output: Path, seed: int):
     report = {"data": "controlled simulation, independent generated cohorts", "seed": seed,
               "xgboost_version": xgboost.__version__, "split_rows": [len(group) for group in parts],
               "split_products": [len({row["product"] for row in group}) for group in parts], "metrics": results,
+              "fusion_ablations": ablations,
+              "behavior_tree_shap": {"mean_absolute_margin_contribution": explanations,
+                                    "max_margin_reconstruction_error": max_reconstruction_error},
               "rating_estimation_mae_by_target_fraction": test_groups,
               "global_rating_mae": {name: float(mean(record[name] for group in errors.values() for record in group))
                                     for name in ("raw_rating", "trust_adjusted_rating", "median_rating")},

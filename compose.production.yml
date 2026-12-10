@@ -1,0 +1,56 @@
+services:
+  api:
+    build:
+      args:
+        REQUIREMENTS: requirements-production.txt
+    environment:
+      REVIEW_DATABASE_URL: postgresql+psycopg://review:${REVIEW_POSTGRES_PASSWORD:?Set a URL-safe database password}@postgres/review
+      REVIEW_REDIS_URL: redis://redis:6379/0
+      REVIEW_REQUIRE_AUTH: "1"
+      REVIEW_API_KEY: ${REVIEW_API_KEY:?Set the API key}
+      REVIEW_ALLOWED_HOSTS: ${REVIEW_ALLOWED_HOSTS:-127.0.0.1,localhost}
+      REVIEW_AUTO_MIGRATE: "0"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+  migrate:
+    build:
+      context: .
+      args:
+        REQUIREMENTS: requirements-production.txt
+    command: ["python", "-m", "src.intelligence.migrate"]
+    environment:
+      REVIEW_DATABASE_URL: postgresql+psycopg://review:${REVIEW_POSTGRES_PASSWORD:?Set a URL-safe database password}@postgres/review
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    restart: "no"
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: review
+      POSTGRES_USER: review
+      POSTGRES_PASSWORD: ${REVIEW_POSTGRES_PASSWORD:?Set a URL-safe database password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "review", "-d", "review"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+volumes:
+  pgdata:

@@ -1,16 +1,64 @@
-name: CI — Trust-Aware RAG
-on: [push, pull_request]
+name: Review Intelligence CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
 jobs:
-  test:
+  api:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: python -m pip install -r requirements-test.txt
+      - run: python -m compileall -q src tests eval
+      - run: python -m pytest -q
+      - run: git diff --check
+  dependency-audit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - run: pip install -r requirements.txt
-      - run: pytest -q
-  docker:
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pip-audit==2.9.0 ruff==0.11.13
+      - run: ruff check --select E9,F63,F7,F82 src/api src/intelligence eval tests/platform
+      - run: pip-audit -r requirements-production.txt
+  browser:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python -m pip install -r requirements.txt
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node --check dashboard/web/workspace.js && node --check extension/capture.js && node --check extension/popup.js
+      - run: |
+          export REVIEW_DATABASE_URL=sqlite:///data/ci.sqlite
+          uvicorn src.api.main:app --port 8091 &
+          for attempt in {1..25}; do
+            if curl --fail --silent http://127.0.0.1:8091/healthz; then break; fi
+            sleep 1
+          done
+          node tests/browser/smoke.cjs
+          node tests/browser/capture.cjs
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build -d --wait
+      - run: curl --fail http://127.0.0.1:8080/healthz
+      - if: always()
+        run: docker compose logs && docker compose down

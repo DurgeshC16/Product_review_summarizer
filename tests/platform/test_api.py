@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from time import monotonic, sleep
 
 import pytest
 from fastapi.testclient import TestClient
@@ -18,7 +19,7 @@ def database(tmp_path):
 
 @pytest.fixture
 def client(database):
-    with TestClient(create_app(database, api_key="")) as session:
+    with TestClient(create_app(database, api_key=""), base_url="http://localhost") as session:
         yield session
 
 
@@ -67,10 +68,10 @@ def test_full_corpus_and_evidence(client):
 
 def test_idempotency_persistence_and_conflict(database):
     original = batch([{"text": "A review", "review_id": "id1", "verified_purchase": False}])
-    with TestClient(create_app(database, api_key="")) as client:
+    with TestClient(create_app(database, api_key=""), base_url="http://localhost") as client:
         assert client.post("/api/v1/reviews", json=original).json()["inserted"] == 1
         before = client.post("/api/v1/analysis", json={"product_key": KEY}).json()
-    with TestClient(create_app(database, api_key="")) as client:
+    with TestClient(create_app(database, api_key=""), base_url="http://localhost") as client:
         second = client.post("/api/v1/reviews", json=original).json()
         assert second["duplicates"] == 1 and second["source_links_added"] == 0
         conflicting = batch([{"text": "changed", "review_id": "id1"}, {"text": "new", "review_id": "id2"}])
@@ -151,7 +152,7 @@ def test_browser_capture_validation(client):
 
 def test_cors_and_auth(database, monkeypatch):
     monkeypatch.setenv("REVIEW_CORS_ORIGINS", "https://example.test")
-    with TestClient(create_app(database, api_key="fixture-secret-key")) as client:
+    with TestClient(create_app(database, api_key="fixture-secret-key"), base_url="http://localhost") as client:
         denied = client.get("/api/v1/products", headers={"Origin": "https://elsewhere.test"})
         assert denied.status_code == 401 and "access-control-allow-origin" not in denied.headers
         result = client.get("/api/v1/products", headers={"Origin": "https://example.test",
@@ -165,3 +166,30 @@ def test_cors_and_auth(database, monkeypatch):
 def test_timestamp_and_variant_validation():
     assert Product(platform="amazon", market="COM", identifier="b000000001").key == KEY
     assert Product(platform="flipkart", market="in", identifier="mobxyz123").key == "flipkart:in:MOBXYZ123"
+
+
+def test_durable_jobs_and_schema_migration(database, monkeypatch):
+    with TestClient(create_app(database, api_key=""), base_url="http://localhost") as client:
+        assert client.post("/api/v1/reviews", json=batch([{"text": "Battery works well."}])).is_success
+        job = client.post("/api/v1/jobs", json={"product_key": KEY})
+        assert job.status_code == 202
+        identity = job.json()["id"]
+        deadline = monotonic() + 4
+        while monotonic() < deadline:
+            data = client.get(f"/api/v1/jobs/{identity}").json()
+            if data["status"] == "complete":
+                break
+            sleep(.03)
+        assert data["status"] == "complete" and data["result"]["total_reviews"] == 1
+    monkeypatch.setenv("REVIEW_AUTO_MIGRATE", "0")
+    with TestClient(create_app(database, api_key=""), base_url="http://localhost") as client:
+        job = client.get(f"/api/v1/jobs/{identity}").json()
+        assert job["status"] == "complete" and job["result"]["product"]["product_key"] == KEY
+        assert client.post(f"/api/v1/jobs/{identity}/cancel").json()["status"] == "complete"
+
+
+def test_workspace_and_openapi_without_external_assets(client):
+    assert client.get("/").status_code == 200
+    assert '/assets/apidocs.js' in client.get("/docs").text
+    assert "/api/v1/jobs" in client.get("/openapi.json").json()["paths"]
+    assert client.get("/api/v1/products", headers={"Host": "unexpected.example"}).status_code == 400

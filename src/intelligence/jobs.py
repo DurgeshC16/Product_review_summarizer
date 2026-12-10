@@ -23,9 +23,6 @@ job_table = Table(
     Column("error", String(120)),
 )
 Index("job_status_order", job_table.c.status, job_table.c.created_at)
-TERMINAL = {"complete", "failed", "cancelled"}
-
-
 class JobQueue:
     def __init__(self, intelligence, interval=.5):
         self.intelligence = intelligence

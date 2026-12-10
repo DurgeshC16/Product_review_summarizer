@@ -1,5 +1,7 @@
-# Contributing — 4-Person Workflow
-1. Branch per pillar: `p1/trust-xlmr`, `p2/vector-qdrant`, `p3/redis-cache`, `p4/dashboard`
-2. `pytest -q` must pass (5 tests). `eval/run_benchmark.py --run` for RAG changes.
-3. Add docs to `README.md` + `TEAM.md`.
-4. Docker: `docker compose up --build` should bring api:8080 + dashboard:8501 + ollama:11434.
+# Contributing
+
+- Use a dedicated branch and keep acquisition, serving and research artifacts separate.
+- Run the API suite with `python -m pytest -q`. Use the browser commands in [operations](docs/OPERATIONS.md) for UI changes.
+- Treat downloaded data, reviewer metadata, model weights and local configuration as private. Commit public code, reproducibility instructions and permitted aggregate outputs.
+- Report observed inputs, model versions, splits, task scope and failures when updating experiment results.
+- Preserve source locators and unknown fields when adding an adapter. A collection failure must produce an availability state.

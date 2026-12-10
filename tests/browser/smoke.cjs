@@ -33,6 +33,9 @@ async function run() {
     assert.match(await page.locator("html").getAttribute("data-theme"), /^(dark|light)$/);
     await page.setViewportSize({ width: 390, height: 800 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.goto(new URL("/docs", page.url()).href);
+    await page.getByRole("heading", { name: "API reference" }).waitFor();
+    await page.getByText("POST /api/v1/analysis · Analyze", { exact: true }).waitFor();
     assert.deepEqual(errors, []);
     console.log("Playwright dashboard passed: import, aggregate, aspects, Q&A, safe rendering, theme, mobile layout");
   } finally {

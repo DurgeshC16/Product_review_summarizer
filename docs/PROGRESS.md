@@ -1,4 +1,35 @@
 # Progress
 
-- Audited clean baseline `68d0c0a` and the eight commits present locally. Created `feat/review-intelligence`. See [audit](AUDIT.md) for baseline commands, failures and verified findings.
-- Started the real-data vertical slice. Direct data/model downloads were blocked in the shell and Docker was unavailable. An existing local Python environment contains FAISS, Sentence Transformers, XGBoost and SHAP, pending targeted verification.
+| Area | State | Evidence or next dependency |
+| --- | --- | --- |
+| 0. Baseline audit | Complete for available checkout | Eight reachable commits at the initial clean checkout. Shell network prevented independent remote branch enumeration. See [audit](AUDIT.md). |
+| 1. Review data | Implemented with a published one-record smoke test | JSON, CSV, JSONL, persistent provenance, variant identity, SQLite restarts and Amazon Reviews 2023 schema. Bulk external download blocked by WinError 10013. Browser collection requires permitted, attributable markup. |
+| 2–3. Review risk, graph and explanations | Partial | Persistent weighted graph, observed duplicates and prior activity, trained synthetic modality models and a temporal graph experiment. Production risk abstains pending reviewed in-domain labels and evaluation. |
+| 4. Aspects | Partial | Rules for English, Hindi, Marathi and some mixed clauses, with source-span evidence. Annotated multilingual ABSA evaluation and aspect extraction models remain open. |
+| 5. Retrieval and summaries | Partial | Full-corpus aggregation, optional local dense retrieval, diversity, exact-span evidence, bounded Ollama selection and degraded behavior. Cross-encoder, generation of verified abstractive claims and production Ollama validation remain open. |
+| 6. Rating estimator | Controlled experiment verified | Weighted rating policy, coverage, effective sample size and conditional intervals. Production adjustment awaits an eligible calibrated model. |
+| 7–8. Product workspace | Partial | Product comparison, Q&A, interactive graph selection, evidence filters, report export, browser-tab history and MV3 capture. No cross-platform entity matching, accounts, feedback service or watchlists. |
+| 9. Operations | Partial | Versioned FastAPI, SQL migration command, PostgreSQL and Redis configurations, durable background analysis, bearer authentication, request bounds and health. Docker daemon was unavailable. |
+| 10–11. Research and documentation | Partial | Reproducible controlled XGBoost, graph and retrieval benchmarks and methodology. External data access, real-label validation, multilingual generalization and production model deployment remain pending. |
+| 12. QA | Verified for local slice | Core Pytest, Playwright workspace and capture fixtures, compile checks and Compose configuration parsing. Full runtime service and live-site tests remain pending. |
+
+## Commands and measured results
+
+- `python -m pytest -q` passed 18 tests on the local Python 3.10 installation.
+- `node tests/browser/smoke.cjs` and `node tests/browser/capture.cjs` both passed against installed Chromium. The first used a running local FastAPI server. The latter used a browser-served DOM fixture.
+- `python -m compileall -q src eval tests`, Node syntax checks, and development and production Compose configuration parsing passed. Docker service startup was unavailable.
+- `python -m eval.prepare_amazon --category Digital_Music --rows 500 --output data/amazon/digital-music.jsonl` failed at the outbound connection with WinError 10013.
+- Loaded one real review excerpt from the dataset publisher's Quick Start through the Amazon row adapter and local API. It returned one recorded rating of 3.0/5, insufficient coverage and a citation that resolved to the publisher's example. The excerpt remains in ignored local data.
+- `python -m eval.controlled --seed 2026` trained XGBoost 2.1.1 and validation-only fusion. The test set used 2,892 synthetic reviews across 72 held-out products.
+- `python -m eval.temporal_graph --seed 2026` trained a temporal neighborhood aggregator. The eligible held-out subset contained 1,826 of 2,892 records.
+- `python -m eval.retrieval_benchmark` with local MiniLM and FAISS produced the metrics in [results](RESULTS.md).
+- `python -m eval.transformer --simulate` trained a binary head on frozen MiniLM with 240 rows per split. It predicted zero positives at a threshold of 0.5.
+- `python -m eval.plot_reports` rendered controlled, temporal graph and retrieval figures. Recorded artifacts are linked from [results](RESULTS.md).
+- `python -m eval.profile_api --reviews 2000 --runs 7` measured 1,737.56 inserted synthetic rows per second and a 205.87 ms median synchronous analysis in the local TestClient process.
+
+## Continuation
+
+1. Run the bounded Amazon preparation command in [DATA.md](DATA.md) with permitted network access. Save its manifest under ignored `data/`. Establish that evidence links resolve to original records in a real import.
+2. Acquire a permitted review-level labelled benchmark. Define and review cohorts and provenance before training. Keep marketplace records without labels out of risk evaluation. Run a multilingual XLM-R baseline from [RESEARCH.md](RESEARCH.md) and report calibration by modality and language.
+3. Start the production Compose overlay and verify migrations, Redis degradation/recovery, cancelled job fencing under multiple workers and data retention procedures. Check the MV3 extension manually on supported marketplace pages and record observed layouts and coverage.
+4. Compare hybrid retrieval with dense-only and reranked variants using an independently reviewed judgement set. The present diagnostic ranked dense-only above hybrid on average nDCG@5.

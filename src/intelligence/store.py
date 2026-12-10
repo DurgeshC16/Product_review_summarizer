@@ -5,7 +5,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 from sqlalchemy import Column, ForeignKey, Index, Integer, JSON, MetaData, String, Table
-from sqlalchemy import create_engine, event, select, text
+from sqlalchemy import create_engine, event, inspect, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -32,7 +32,8 @@ SCHEMA_VERSION = "1"
 
 
 class Corpus:
-    def __init__(self, database_url: str = "sqlite:///data/corpus.sqlite", secret: str | None = None):
+    def __init__(self, database_url: str = "sqlite:///data/corpus.sqlite", secret: str | None = None,
+                 auto_migrate: bool = True):
         if database_url.startswith("sqlite:///") and database_url != "sqlite:///:memory:":
             Path(database_url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
         self.engine = create_engine(database_url, pool_pre_ping=True, hide_parameters=True)
@@ -42,10 +43,18 @@ class Corpus:
         self.insert = sqlite_insert if dialect == "sqlite" else pg_insert
         if dialect == "sqlite":
             event.listen(self.engine, "connect", self._sqlite_settings)
-        metadata.create_all(self.engine)
         with self.engine.begin() as conn:
-            conn.execute(self.insert(settings).values(key="schema_version", value=SCHEMA_VERSION)
-                         .on_conflict_do_nothing())
+            if auto_migrate:
+                if dialect == "postgresql":
+                    conn.execute(text("SELECT pg_advisory_xact_lock(931468521)"))
+                if not inspect(conn).has_table(settings.name):
+                    metadata.create_all(conn)
+                    conn.execute(self.insert(settings).values(key="schema_version", value=SCHEMA_VERSION)
+                                 .on_conflict_do_nothing())
+                else:
+                    # A local corpus can be created by the standalone importer before the job module is loaded.
+                    if conn.scalar(select(settings.c.value).where(settings.c.key == "schema_version")) == SCHEMA_VERSION:
+                        metadata.create_all(conn)
             version = conn.scalar(select(settings.c.value).where(settings.c.key == "schema_version"))
             if version != SCHEMA_VERSION:
                 raise RuntimeError("Unsupported corpus schema version")
@@ -107,8 +116,9 @@ class Corpus:
                 if not new:
                     existing = conn.scalar(select(reviews.c.data).where(reviews.c.id == identity))
                     # Reject incompatible content under an existing source identity.
-                    fields = ("text", "rating", "timestamp", "reviewer_id")
-                    if any(existing[field] != data[field] for field in fields):
+                    fields = ("rating", "timestamp", "reviewer_id")
+                    if (normalized_text(existing["text"]) != normalized_text(data["text"])
+                            or any(existing[field] != data[field] for field in fields)):
                         raise ValueError("Review identity conflicts with an existing record")
                 inserted += new
                 linked += conn.execute(self.insert(sources).values(

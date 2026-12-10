@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 from itertools import islice
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from .schema import IngestRequest, Product, ReviewInput, Source
 from .store import Corpus
 
@@ -124,6 +126,7 @@ def _sha256(handle) -> str:
 
 
 def main():
+    load_dotenv()
     parser = argparse.ArgumentParser(description="Import a permitted local copy of Amazon Reviews 2023")
     parser.add_argument("path", type=Path)
     parser.add_argument("--category", required=True)

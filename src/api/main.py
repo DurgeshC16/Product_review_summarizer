@@ -17,6 +17,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import SQLAlchemyError
 
 from src.intelligence.analysis import ANALYSIS_VERSION, Intelligence
 from src.intelligence.cache import AnalysisCache
@@ -172,7 +173,7 @@ def create_app(database_url=None, api_key=None, provider=None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app):
-        corpus = Corpus(database_url, os.getenv("REVIEWER_SECRET"))
+        corpus = Corpus(database_url, os.getenv("REVIEWER_SECRET"), os.getenv("REVIEW_AUTO_MIGRATE", "1") == "1")
         cache = None
         jobs = None
         try:
@@ -190,8 +191,9 @@ def create_app(database_url=None, api_key=None, provider=None) -> FastAPI:
                 cache.close()
             corpus.engine.dispose()
 
-    app = FastAPI(title="Review Intelligence", version="1.0.0", lifespan=lifespan)
-    hosts = os.getenv("REVIEW_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver").split(",")
+    app = FastAPI(title="Review Intelligence", version="1.0.0", lifespan=lifespan,
+                  docs_url=None, redoc_url=None)
+    hosts = os.getenv("REVIEW_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[host.strip() for host in hosts], www_redirect=False)
     app.add_middleware(RequestLimits)
     origins = [value.strip() for value in os.getenv("REVIEW_CORS_ORIGINS", "").split(",") if value.strip()]
@@ -232,7 +234,11 @@ def create_app(database_url=None, api_key=None, provider=None) -> FastAPI:
 
     @app.get("/healthz")
     def health(intelligence: Intelligence = Depends(service)):
-        if not intelligence.corpus.check():
+        try:
+            healthy = intelligence.corpus.check()
+        except SQLAlchemyError:
+            healthy = False
+        if not healthy:
             raise HTTPException(503, "Storage unavailable")
         return {"status": "ok", "version": ANALYSIS_VERSION}
 
@@ -359,6 +365,10 @@ def create_app(database_url=None, api_key=None, provider=None) -> FastAPI:
         @app.get("/", include_in_schema=False)
         def workspace():
             return FileResponse(WEB / "index.html")
+
+        @app.get("/docs", include_in_schema=False)
+        def api_docs():
+            return FileResponse(WEB / "docs.html")
     return app
 
 
