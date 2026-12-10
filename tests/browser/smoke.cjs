@@ -69,7 +69,12 @@ async function run() {
     assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 800 });
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      const { contentWidth, viewportWidth } = await page.evaluate(() => ({
+        contentWidth: document.documentElement.scrollWidth,
+        viewportWidth: document.documentElement.clientWidth
+      }));
+      assert.ok(contentWidth <= viewportWidth,
+        `At ${width}px, the dashboard is ${contentWidth}px wide in a ${viewportWidth}px viewport`);
     }
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByRole("dialog", { name: "API settings" }).waitFor();

@@ -52,7 +52,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .brand, .mast-tools, .actions, .section-head { display: flex; align-items: center; gap: .7rem; }
 .brand { font-weight: 780; color: var(--ink); white-space: nowrap; text-decoration: none; }
 .mark {
-  width: 34px; height: 34px; display: flex; align-items: end; justify-content: center;
+  width: 34px; height: 34px; flex: none; display: flex; align-items: end; justify-content: center;
   gap: 3px; padding: 8px; border-radius: 10px; background: var(--accent); color: var(--accent-ink);
 }
 .mark i { display: block; width: 4px; height: 8px; border-radius: 2px; background: currentColor; }
@@ -262,8 +262,9 @@ dialog::backdrop { background: #121c36a6; }
   .views [role=tab] { padding-inline: .6rem; }
 }
 @media (max-width: 445px) {
-  .brand { font-size: .86rem; gap: .4rem; }
+  .brand { min-width: 0; font-size: .86rem; gap: .4rem; white-space: normal; }
   .mast { gap: .35rem; padding-inline: .75rem; }
+  .mast-tools { flex: none; }
   .mast button { padding-inline: .5rem; font-size: .76rem; }
 }
 @media (max-width: 385px) {
