@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Review Intelligence</title>
+  <link rel="stylesheet" href="popup.css">
+  <script src="capture.js" defer></script>
+  <script src="popup.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Review Intelligence</h1>
+    <p>Import reviews visible on this Amazon or Flipkart page. Use capture where you have permission.</p>
+    <button id="capture">Import visible reviews</button>
+    <p id="status" role="status" aria-live="polite"></p>
+    <a id="workspace" href="http://127.0.0.1:8080/" target="_blank" rel="noopener" hidden>Open analysis workspace</a>
+    <details>
+      <summary>Backend settings</summary>
+      <form id="settings">
+        <label>Local backend <input type="url" id="backend" required value="http://127.0.0.1:8080"></label>
+        <label>API key for this browser session <input type="password" id="key" autocomplete="off"></label>
+        <button type="submit">Save settings</button>
+      </form>
+    </details>
+  </main>
+</body>
+</html>

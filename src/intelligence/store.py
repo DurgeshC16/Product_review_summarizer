@@ -1,0 +1,155 @@
+"""Transactional corpus storage with a shared SQLite/PostgreSQL schema."""
+import secrets
+from collections import defaultdict
+from pathlib import Path
+from datetime import datetime, timezone
+
+from sqlalchemy import Column, ForeignKey, Index, Integer, JSON, MetaData, String, Table
+from sqlalchemy import create_engine, event, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
+from .schema import IngestRequest, digest, language_of, normalized_text, pseudonym
+
+metadata = MetaData()
+settings = Table("corpus_settings", metadata, Column("key", String(80), primary_key=True),
+                 Column("value", String(100), nullable=False))
+products = Table("products", metadata, Column("product_key", String(310), primary_key=True),
+                 Column("data", JSON, nullable=False))
+reviews = Table("reviews", metadata,
+                Column("id", String(64), primary_key=True),
+                Column("product_key", ForeignKey("products.product_key"), nullable=False),
+                Column("reviewer", String(32)),
+                Column("timestamp", String(35)),
+                Column("data", JSON, nullable=False))
+Index("review_product", reviews.c.product_key, reviews.c.id)
+Index("reviewer_history", reviews.c.reviewer, reviews.c.timestamp)
+sources = Table("review_sources", metadata,
+                Column("id", String(64), primary_key=True),
+                Column("review_id", ForeignKey("reviews.id"), nullable=False, index=True),
+                Column("data", JSON, nullable=False))
+SCHEMA_VERSION = "1"
+
+
+class Corpus:
+    def __init__(self, database_url: str = "sqlite:///data/corpus.sqlite", secret: str | None = None):
+        if database_url.startswith("sqlite:///") and database_url != "sqlite:///:memory:":
+            Path(database_url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
+        self.engine = create_engine(database_url, pool_pre_ping=True, hide_parameters=True)
+        dialect = self.engine.dialect.name
+        if dialect not in {"sqlite", "postgresql"}:
+            raise ValueError("REVIEW_DATABASE_URL must use SQLite or PostgreSQL")
+        self.insert = sqlite_insert if dialect == "sqlite" else pg_insert
+        if dialect == "sqlite":
+            event.listen(self.engine, "connect", self._sqlite_settings)
+        metadata.create_all(self.engine)
+        with self.engine.begin() as conn:
+            conn.execute(self.insert(settings).values(key="schema_version", value=SCHEMA_VERSION)
+                         .on_conflict_do_nothing())
+            version = conn.scalar(select(settings.c.value).where(settings.c.key == "schema_version"))
+            if version != SCHEMA_VERSION:
+                raise RuntimeError("Unsupported corpus schema version")
+            salt = secret or secrets.token_hex(32)
+            conn.execute(self.insert(settings).values(key="reviewer_secret", value=salt)
+                         .on_conflict_do_nothing())
+            self.secret = conn.scalar(select(settings.c.value).where(settings.c.key == "reviewer_secret"))
+            if secret and secret != self.secret:
+                raise RuntimeError("Reviewer pseudonym secret differs from the existing corpus")
+
+    @staticmethod
+    def _sqlite_settings(connection, _record):
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute("PRAGMA busy_timeout=10000")
+        connection.execute("PRAGMA journal_mode=WAL")
+
+    def check(self):
+        with self.engine.connect() as conn:
+            return conn.scalar(text("SELECT 1")) == 1
+
+    def ingest(self, batch: IngestRequest) -> dict:
+        product, source = batch.product, batch.source
+        key = product.key
+        collected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        reference = source.model_dump(mode="json")
+        prepared = []
+        for review in batch.reviews:
+            raw = review.model_dump(mode="json")
+            reviewer_namespace = f"{product.platform}:{product.market}"
+            if source.kind in {"upload", "user_provided", "research"}:
+                reviewer_namespace += f":{source.kind}:{source.name}"
+            reviewer = pseudonym(self.secret, reviewer_namespace, review.reviewer_id) if review.reviewer_id else None
+            fingerprint = digest(key, normalized_text(review.text), review.rating, reviewer, raw["timestamp"])
+            if review.review_id:
+                identity = digest(key, source.kind, source.name, review.review_id)
+            elif source.kind in {"amazon_2023", "research"} and review.locator:
+                identity = digest(key, source.kind, source.name, source.version, review.locator)
+            else:
+                identity = fingerprint
+            language, language_method = (review.language.lower(), "source") if review.language else language_of(review.text)
+            data = {**raw, "review_id": identity, "reviewer_id": reviewer, "language": language,
+                    "language_method": language_method}
+            del data["locator"], data["url"]
+            # Source review IDs are hashed in canonical records. Locators retain traceability.
+            locator = review.locator or review.review_id or f"content-sha256:{fingerprint}"
+            provenance = {**reference, "locator": locator, "url": review.url or source.url}
+            source_id = digest(identity, provenance)
+            prepared.append((identity, reviewer, data, source_id, {**provenance, "collected_at": collected_at}))
+        prepared.sort(key=lambda record: (record[0], record[3]))
+        inserted = 0
+        linked = 0
+        with self.engine.begin() as conn:
+            conn.execute(self.insert(products).values(product_key=key, data=product.model_dump())
+                         .on_conflict_do_nothing())
+            for identity, reviewer, data, source_id, provenance in prepared:
+                new = conn.execute(self.insert(reviews).values(
+                    id=identity, product_key=key, reviewer=reviewer, timestamp=data["timestamp"], data=data
+                ).on_conflict_do_nothing()).rowcount
+                if not new:
+                    existing = conn.scalar(select(reviews.c.data).where(reviews.c.id == identity))
+                    # Reject incompatible content under an existing source identity.
+                    fields = ("text", "rating", "timestamp", "reviewer_id")
+                    if any(existing[field] != data[field] for field in fields):
+                        raise ValueError("Review identity conflicts with an existing record")
+                inserted += new
+                linked += conn.execute(self.insert(sources).values(
+                    id=source_id, review_id=identity, data=provenance
+                ).on_conflict_do_nothing()).rowcount
+        return {"product_key": key, "received": len(prepared), "inserted": inserted,
+                "duplicates": len(prepared) - inserted, "source_links_added": linked}
+
+    def list_products(self) -> list[dict]:
+        from sqlalchemy import func
+        with self.engine.connect() as conn:
+            counts = select(reviews.c.product_key, func.count().label("total")).group_by(
+                reviews.c.product_key).subquery()
+            rows = conn.execute(select(products.c.product_key, products.c.data, counts.c.total)
+                                .join(counts, products.c.product_key == counts.c.product_key)
+                                .order_by(products.c.product_key)).all()
+        return [{**row.data, "product_key": row.product_key, "total_reviews": row.total} for row in rows]
+
+    def snapshot(self, key: str) -> tuple[dict | None, str | None, list[dict], list[dict]]:
+        by_id: dict[str, list[dict]] = defaultdict(list)
+        with self.engine.connect() as conn:
+            if conn.dialect.name == "postgresql":
+                conn = conn.execution_options(isolation_level="REPEATABLE READ")
+            with conn.begin():
+                if conn.dialect.name == "sqlite":
+                    conn.exec_driver_sql("BEGIN")
+                product = conn.scalar(select(products.c.data).where(products.c.product_key == key))
+                if product is None:
+                    return None, None, [], []
+                records = list(conn.scalars(select(reviews.c.data).where(reviews.c.product_key == key)
+                                            .order_by(reviews.c.id)))
+                query = select(sources.c.review_id, sources.c.data).join(reviews).where(
+                    reviews.c.product_key == key).order_by(sources.c.id)
+                for review_id, source in conn.execute(query):
+                    by_id[review_id].append(source)
+                identities = select(reviews.c.reviewer).where(
+                    reviews.c.product_key == key, reviews.c.reviewer.is_not(None))
+                edges = conn.execute(select(reviews.c.reviewer, reviews.c.product_key, reviews.c.timestamp,
+                                            reviews.c.id).where(reviews.c.reviewer.in_(identities))
+                                     .order_by(reviews.c.timestamp, reviews.c.id)).mappings()
+                history = [dict(edge) for edge in edges]
+        items = [{**record, "sources": by_id[record["review_id"]]} for record in records]
+        version = digest(SCHEMA_VERSION, key, items, history)
+        return product, version, items, history

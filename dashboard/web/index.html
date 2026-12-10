@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review Intelligence</title>
+  <link rel="stylesheet" href="/assets/workspace.css">
+  <script src="/assets/workspace.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">Skip to workspace</a>
+  <header class="mast">
+    <div class="brand"><span class="mark" aria-hidden="true">R</span><span>Review Intelligence</span></div>
+    <nav aria-label="Workspace"><a href="#overview">Overview</a><a href="#evidence">Evidence</a><a href="#comparison">Compare</a></nav>
+    <button class="quiet" id="theme" type="button" aria-label="Toggle light or dark appearance">Appearance</button>
+  </header>
+  <main id="workspace" class="shell">
+    <div class="heading"><div><p class="kicker">Trust-aware review analysis</p><h1>Product intelligence</h1>
+      <p class="muted">Explore what customers say and trace findings to the collected reviews.</p></div>
+      <button type="button" id="export" class="quiet" disabled>Export report</button></div>
+    <section class="toolbar" aria-label="Analysis controls">
+      <label for="product">Collected product
+        <select id="product"><option value="">Select a product</option></select>
+      </label>
+      <div class="actions"><button id="analyze" type="button">Analyze product</button><button id="cancel" type="button" class="quiet" hidden>Cancel analysis</button></div>
+      <details><summary>API settings</summary>
+        <label for="token">API key (this browser tab)<input type="password" id="token" autocomplete="off"></label>
+        <button id="connect" type="button" class="quiet">Connect</button>
+      </details>
+    </section>
+    <p id="status" class="notice" role="status" aria-live="polite">Loading collected products…</p>
+    <div class="grid">
+      <div class="primary">
+        <section id="overview" class="panel" aria-labelledby="overview-title">
+          <div class="section-head"><h2 id="overview-title">Overview</h2><span id="coverage" class="pill">Awaiting analysis</span></div>
+          <div id="metrics" class="metrics">
+            <div><span>Collected reviews</span><strong>—</strong></div>
+            <div><span>Raw rating</span><strong>—</strong></div>
+            <div><span>Trust-adjusted rating</span><strong>—</strong></div>
+          </div>
+          <p id="verdict" class="muted">Select a product or import a review file.</p>
+          <div class="split"><div><h3>Rating distribution</h3><div id="distribution" class="bars"></div></div>
+            <div><h3>Review credibility</h3><div id="credibility" class="muted"></div></div></div>
+        </section>
+        <section class="panel" aria-labelledby="aspects-title">
+          <div class="section-head"><h2 id="aspects-title">Aspects and sentiment</h2></div>
+          <div id="aspects" class="stack muted">Aspect evidence appears after analysis.</div>
+        </section>
+        <section id="evidence" class="panel" aria-labelledby="evidence-title">
+          <div class="section-head"><h2 id="evidence-title">Evidence explorer</h2><span id="evidence-count" class="muted"></span></div>
+          <form id="filter" class="filter">
+            <label>Review text<input name="text" placeholder="Find a mention"></label>
+            <label>Language<input name="language" placeholder="e.g. hi"></label>
+            <label>Rating<select name="rating"><option value="">Any rating</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>
+            <button type="submit" class="quiet">Filter</button>
+          </form>
+          <div id="records" class="stack muted">Collected reviews will appear here.</div>
+          <div class="actions" id="pager" hidden><button type="button" id="prev" class="quiet">Previous</button><button type="button" id="next" class="quiet">Next</button></div>
+        </section>
+        <section id="comparison" class="panel" aria-labelledby="comparison-title">
+          <h2 id="comparison-title">Product comparison</h2>
+          <form id="compare" class="filter"><label>Compare with<select id="other" required><option value="">Select another product</option></select></label>
+            <button type="submit" class="quiet">Compare</button></form>
+          <div id="compare-results" class="stack"></div>
+        </section>
+      </div>
+      <aside class="side">
+        <section class="panel" aria-labelledby="assistant-title"><h2 id="assistant-title">Review assistant</h2>
+          <p class="muted">Ask about an aspect and inspect matching review excerpts.</p>
+          <form id="ask"><label for="question">Question</label>
+            <input id="question" maxlength="400" placeholder="What do reviews say about durability?" required minlength="2">
+            <button type="submit">Find evidence</button></form>
+          <div id="answer" class="stack"></div>
+        </section>
+        <section class="panel" aria-labelledby="history-title"><h2 id="history-title">Review activity</h2><div id="timeline" class="stack muted">A timeline requires source timestamps.</div></section>
+        <section class="panel" aria-labelledby="graph-title"><h2 id="graph-title">Reviewer-product graph</h2>
+          <div id="graph" class="stack muted">Historical edges require pseudonymous reviewer metadata.</div></section>
+        <section class="panel" aria-labelledby="recent-title"><h2 id="recent-title">Analysis history</h2>
+          <div id="recent" class="stack muted">Analyzed products appear here for this browser tab.</div></section>
+        <section class="panel" aria-labelledby="import-title"><h2 id="import-title">Import reviews</h2>
+          <form id="import">
+            <div class="split"><label>Platform<select name="platform"><option value="manual">Manual</option><option value="amazon">Amazon</option><option value="flipkart">Flipkart</option><option value="research">Research</option></select></label>
+            <label>Market<input name="market" required value="local" maxlength="100"></label></div>
+            <label>Product identifier<input name="identifier" required maxlength="100"></label>
+            <label>Product title <span class="muted">(optional)</span><input name="title" maxlength="300"></label>
+            <label>Source name<input name="source_name" required maxlength="150"></label>
+            <label>Review file<input type="file" id="file" accept=".csv,.jsonl" required></label>
+            <p class="muted small">CSV or JSONL, up to 1,000 rows. Include a text field and any available metadata.</p>
+            <button type="submit">Import file</button>
+          </form><p id="import-status" role="status" class="small"></p>
+        </section>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

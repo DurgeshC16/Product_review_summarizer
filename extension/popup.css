@@ -1,0 +1,11 @@
+html{color-scheme:light dark;font:15px/1.45 system-ui,sans-serif}
+body{margin:0;width:330px}
+main{padding:1.1rem}
+h1{font:600 1.4rem Georgia,serif;margin:0}
+p{margin:.65rem 0}
+button{padding:.5rem .65rem;font:inherit;border:1px solid #3d7964;border-radius:.45rem;background:#17664e;color:white;cursor:pointer}
+button:disabled{opacity:.58}
+details{margin-top:1rem} summary{cursor:pointer}
+form,label{display:grid;gap:.35rem} form{margin-top:.5rem}
+input{font:inherit;padding:.35rem;min-width:0}
+button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #409e77;outline-offset:3px}

@@ -1,210 +1,365 @@
+"""Review Intelligence API and same-origin workspace."""
+import csv
+import logging
 import os
-import asyncio
-import httpx
-from fastapi import FastAPI, HTTPException
+import secrets
+import threading
+import time
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Annotated, Literal
+
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from typing import Dict, Any
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
-from src.retrieval.hybrid_search import HybridRetriever
-from src.trust.features import FeatureExtractor
-from src.trust.classifier import TrustClassifier
-from src.trust.graph import CollusionGraph
-from src.agents.orchestrator import PipelineOrchestrator
-from src.preprocessing.amazon_scraper import scrape_amazon_reviews
+from src.intelligence.analysis import ANALYSIS_VERSION, Intelligence
+from src.intelligence.cache import AnalysisCache
+from src.intelligence.dense import DenseIndex
+from src.intelligence.ingestion import parse_upload
+from src.intelligence.jobs import JobQueue
+from src.intelligence.provider import OllamaEvidenceProvider
+from src.intelligence.schema import PRODUCT_KEY, IngestRequest, Product, Source, StrictModel
+from src.intelligence.store import Corpus
 
-app = FastAPI(title="Trust-Aware Review Summarizer API")
+load_dotenv()
+logger = logging.getLogger(__name__)
+WEB = Path(__file__).resolve().parents[2] / "dashboard" / "web"
+MAX_BODY_BYTES = 2 * 1024 * 1024
+Key = Annotated[str, Field(pattern=PRODUCT_KEY)]
 
-# Allow CORS for browser extension
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"], # In production, restrict to extension ID or specific origins
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
-class SummarizeRequest(BaseModel):
-    product_id: str
-    platform: str = "amazon"
-    product_title: str = ""
+class RequestLimits:
+    """Bound body size and concurrent API requests before calling application code."""
 
-# In-memory cache to protect Ollama Cloud quota
-CACHE: Dict[str, Dict[str, Any]] = {}
+    def __init__(self, app, max_body=MAX_BODY_BYTES, limit=180, concurrency=12):
+        self.app = app
+        self.max_body = max_body
+        self.limit = limit
+        self.concurrency = threading.BoundedSemaphore(concurrency)
+        self.lock = threading.Lock()
+        self.window = None
+        self.requests = 0
 
-# Pipeline Initialization — 4-person scale (P1+P2)
-retriever = HybridRetriever(model_name="intfloat/multilingual-e5-small")
-extractor = FeatureExtractor()
-classifier = TrustClassifier()
-collusion_graph = CollusionGraph()
-
-import hashlib
-import random
-
-# PRELOAD MOCK DATA FOR DEMONSTRATION
-raw_reviews = [
-    {"review_id": "r1", "reviewer_id": "u1", "product_id": "B08J5F3G18", "rating": 5, "verified_purchase": False, "timestamp": "2023-10-01T10:00:00", "text": "This product is amazing. I highly recommend it. Great product!"},
-    {"review_id": "r2", "reviewer_id": "u2", "product_id": "B08J5F3G18", "rating": 5, "verified_purchase": False, "timestamp": "2023-10-01T10:05:00", "text": "Great product. Perfect. The best thing ever made. Buy it now."},
-    {"review_id": "r3", "reviewer_id": "u3", "product_id": "B08J5F3G18", "rating": 1, "verified_purchase": True, "timestamp": "2023-10-02T12:00:00", "text": "The battery died after two days. Also the build quality is cheap plastic."},
-    {"review_id": "r4", "reviewer_id": "u4", "product_id": "B08J5F3G18", "rating": 2, "verified_purchase": True, "timestamp": "2023-10-03T15:30:00", "text": "Not worth the money. Build quality is terrible. Battery life is decent though."}
-]
-
-# Category-aware synthetic templates — fixes AirTag vs Headphone mismatch
-_synthetic_pool = {
-    "headphone": [
-        ("Battery life is amazing, lasts 80 hours as advertised! ANC is great.", 5, True),
-        ("Sound quality is excellent, KEF-tuned audio is crystal clear.", 5, True),
-        ("Comfortable for long hours, build is premium white finish.", 4, True),
-        ("Spatial sound is immersive, fast charging works in 30 mins.", 4, True),
-        ("Battery died after two days. Also the build quality is cheap plastic.", 1, True),
-        ("The headband cracked after a month, poor durability.", 2, True),
-        ("ANC is weak compared to Sony, overpriced for the quality.", 2, True),
-    ],
-    "airtag": [
-        ("Invisible pin holds perfectly on my kid's clothes, very secure.", 5, True),
-        ("Waterproof cover works great, survived washing machine!", 5, True),
-        ("Lightweight and comfortable, my toddler doesn't notice it.", 4, True),
-        ("Perfect for tracking backpack and shoes, pin is sturdy.", 4, True),
-        ("Pin is flimsy, broke after a week, not durable.", 2, True),
-        ("Too bulky for small clothes, fell off easily.", 2, True),
-        ("Not truly waterproof, got damaged in rain.", 1, True),
-    ],
-    "generic": [
-        ("Great value for money, does exactly what it promises.", 4, True),
-        ("Quality is okay for the price, shipping was fast.", 4, True),
-        ("Stopped working after a month, poor durability.", 2, True),
-        ("Overpriced for what you get, build feels cheap.", 2, True),
-    ],
-    "fake": [
-        ("great product highly recommend best build ever", 5, False),
-        ("Great product. Perfect. The best thing ever made. Buy it now.", 5, False),
-    ]
-}
-
-def _detect_category(title: str) -> str:
-    t = title.lower()
-    if any(k in t for k in ["airtag", "tracker", "gps", "finder", "pin", "holder"]):
-        return "airtag"
-    if any(k in t for k in ["headphone", "earphone", "earbud", "anc", "kef", "nothing"]):
-        return "headphone"
-    return "generic"
-
-def _generate_synthetic_for_product(pid: str, n=10, title: str = ""):
-    """Deterministic synthetic reviews per product_id + title category to match actual product."""
-    h = int(hashlib.md5((pid + title).encode()).hexdigest()[:8], 16)
-    rng = random.Random(h)
-    cat = _detect_category(title)
-    pool = _synthetic_pool[cat] + _synthetic_pool["generic"]
-    reviews = []
-    for i in range(n):
-        text, rating, verified = rng.choice(pool)
-        reviews.append({
-            "review_id": f"{pid}_r{i}",
-            "reviewer_id": f"{pid}_u{i%6}",
-            "product_id": pid,
-            "rating": rating,
-            "verified_purchase": verified if rng.random() > 0.15 else False,
-            "timestamp": f"2023-10-{rng.randint(1,28):02d}T{rng.randint(10,22):02d}:{rng.randint(0,59):02d}:00",
-            "text": text
-        })
-    # Inject 30% fake burst for trust delta visibility
-    for j in range(3):
-        text, rating, verified = rng.choice(_synthetic_pool["fake"])
-        reviews[j]["text"] = text
-        reviews[j]["rating"] = 5
-        reviews[j]["verified_purchase"] = False
-        reviews[j]["timestamp"] = "2023-10-01T10:0{}:00".format(j)
-    return reviews
-
-try:
-    collusion_graph.build_graph(raw_reviews)
-    risk = collusion_graph.detect_collusion_clusters()
-    df = extractor.extract_features(raw_reviews)
-    df['graph_collusion_risk'] = df['reviewer_id'].map(risk).fillna(0.0)
-    classifier.train(df)
-    all_texts = [r["text"] for r in raw_reviews]
-    retriever.add_documents(all_texts, raw_reviews)
-    print(f"[Init] Graph collusion risk {risk}, indexed {len(raw_reviews)}")
-except Exception as e:
-    print(f"Warning: Mock data failed to load: {e}")
-
-orchestrator = PipelineOrchestrator(retriever, extractor, classifier, collusion_graph=collusion_graph)
-
-def get_timeout() -> int:
-    """Returns timeout in seconds based on OLLAMA_MODE."""
-    mode = os.getenv("OLLAMA_MODE", "local").lower()
-    return 180 if mode == "cloud" else 60
-
-@app.post("/api/summarize")
-async def summarize(request: SummarizeRequest):
-    # Dynamic product handling — generate synthetic data if product not seen before
-    pid = request.product_id
-    cache_key = f"{request.platform}:{pid}"
-    
-    if cache_key in CACHE:
-        print(f"Returning cached result for {cache_key}")
-        return CACHE[cache_key]
-
-    # If product not in retriever, try LIVE scrape first, then synthetic (title-aware)
-    title = getattr(request, "product_title", "") or ""
-    print(f"Request pid={pid} title='{title[:60]}'")
-    existing_pids = set(m.get("product_id") for m in retriever.metadata)
-    if pid not in existing_pids:
-        # 1. Try live Amazon scrape (real reviews)
-        live = []
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope["path"].startswith("/api/"):
+            await self.app(scope, receive, send)
+            return
+        window = int(time.monotonic() / 60)
+        with self.lock:
+            if self.window != window:
+                self.window, self.requests = window, 0
+            self.requests += 1
+            allowed = self.requests <= self.limit
+        if not allowed or not self.concurrency.acquire(blocking=False):
+            await JSONResponse({"detail": "Request capacity exceeded"}, 429, {"Retry-After": "1"})(scope, receive, send)
+            return
         try:
-            live = scrape_amazon_reviews(pid, max_reviews=10, domain="amazon.in")
-            if not live:
-                live = scrape_amazon_reviews(pid, max_reviews=10, domain="amazon.com")
-        except Exception as e:
-            print(f"Live scrape error for {pid}: {e}")
-        if live and len(live) >= 3:
-            print(f"Using LIVE {len(live)} reviews for {pid}")
-            synth = live
-        else:
-            print(f"Product {pid} live failed — generating synthetic for category '{_detect_category(title)}'")
-            synth = _generate_synthetic_for_product(pid, n=10, title=title)
-        try:
-            # Build bipartite graph for new product
-            tmp_graph = CollusionGraph()
-            tmp_graph.build_graph(synth)
-            synth_risk = tmp_graph.detect_collusion_clusters()
-            df_syn = extractor.extract_features(synth)
-            df_syn['graph_collusion_risk'] = df_syn['reviewer_id'].map(synth_risk).fillna(0.0)
-            classifier.train(df_syn)
-            retriever.add_documents([r["text"] for r in synth], synth)
-            print(f"[Synthetic] Graph risk {synth_risk} for {pid}")
-        except Exception as e:
-            print(f"Synthetic generation failed for {pid}: {e}")
-            # Fallback: add without trust training
-            retriever.add_documents([r["text"] for r in synth], synth)
+            body = bytearray()
+            while True:
+                message = await receive()
+                if message["type"] == "http.disconnect":
+                    return
+                chunk = message.get("body", b"")
+                if len(body) + len(chunk) > self.max_body:
+                    await JSONResponse({"detail": "Request body exceeds the configured limit"}, 413)(scope, receive, send)
+                    return
+                body.extend(chunk)
+                if not message.get("more_body"):
+                    break
+            payload = {"type": "http.request", "body": bytes(body), "more_body": False}
 
-    timeout = get_timeout()
-    print(f"Processing request for {cache_key} with timeout {timeout}s")
-    
-    # Run the orchestrator in a background thread to avoid blocking the event loop
-    # We wrap it in asyncio.wait_for to enforce the timeout
-    try:
-        result = await asyncio.wait_for(
-            asyncio.to_thread(orchestrator.run, pid, "", title),
-            timeout=timeout
+            async def bounded_receive():
+                nonlocal payload
+                if payload is not None:
+                    message, payload = payload, None
+                    return message
+                return await receive()
+
+            await self.app(scope, bounded_receive, send)
+        finally:
+            self.concurrency.release()
+
+
+class AnalyzeRequest(StrictModel):
+    product_key: Key
+    top_k: int = Field(default=8, ge=1, le=24)
+
+
+class QuestionRequest(AnalyzeRequest):
+    question: str = Field(min_length=2, max_length=400)
+
+
+class CompareRequest(StrictModel):
+    product_keys: list[Key] = Field(min_length=2, max_length=4)
+
+
+class LegacyRequest(StrictModel):
+    product_id: str = Field(min_length=1, max_length=100)
+    platform: str = Field(default="amazon", max_length=60)
+    product_title: str = Field(default="", max_length=300)
+    market: str | None = Field(default=None, max_length=100)
+
+
+class IngestResult(BaseModel):
+    product_key: Key
+    received: int
+    inserted: int
+    duplicates: int
+    source_links_added: int
+
+
+class AnalysisResult(BaseModel):
+    status: Literal["partial_coverage", "insufficient_data"]
+    intelligence_version: str
+    dataset_version: str
+    product: dict
+    total_reviews: int
+    raw_rating: float | None
+    rated_reviews: int
+    rating_distribution: dict[str, int]
+    median_rating: float | None
+    trust_adjusted_rating: float | None
+    rating_difference: float | None
+    effective_sample_size: float | None
+    uncertainty_interval_95: list[float] | None
+    scored_rated_reviews: int
+    scored_rating_coverage: float
+    adjustment_status: str
+    policy: dict
+    summary_text: str
+    aspects: list[dict]
+    summary: dict
+    evidence: list[dict]
+    timeline: list[dict]
+    graph: dict
+    coverage: dict
+    risk_distribution: dict[str, int]
+    methods: dict[str, str]
+    latency_seconds: float
+
+
+class AnswerResult(BaseModel):
+    status: Literal["evidence_found", "no_relevant_evidence"]
+    product_key: Key
+    dataset_version: str
+    evidence: list[dict]
+    generation: dict
+    retrieval: str
+    answer: str
+
+
+class JobResult(BaseModel):
+    id: str
+    product_key: Key
+    status: Literal["queued", "running", "complete", "failed", "cancelled"]
+    created_at: int
+    updated_at: int
+    result: AnalysisResult | None
+    error: str | None
+
+
+def create_app(database_url=None, api_key=None, provider=None) -> FastAPI:
+    database_url = database_url or os.getenv("REVIEW_DATABASE_URL", "sqlite:///data/corpus.sqlite")
+    token = api_key if api_key is not None else os.getenv("REVIEW_API_KEY", "")
+    if os.getenv("REVIEW_REQUIRE_AUTH") == "1" and len(token) < 24:
+        raise RuntimeError("REVIEW_REQUIRE_AUTH needs REVIEW_API_KEY with at least 24 characters")
+
+    @asynccontextmanager
+    async def lifespan(app):
+        corpus = Corpus(database_url, os.getenv("REVIEWER_SECRET"))
+        cache = None
+        jobs = None
+        try:
+            cache = AnalysisCache.from_environment()
+            app.state.service = Intelligence(corpus, provider or OllamaEvidenceProvider.from_environment(),
+                                             DenseIndex.from_environment(), cache)
+            jobs = JobQueue(app.state.service)
+            app.state.jobs = jobs
+            jobs.start()
+            yield
+        finally:
+            if jobs:
+                jobs.close()
+            if cache:
+                cache.close()
+            corpus.engine.dispose()
+
+    app = FastAPI(title="Review Intelligence", version="1.0.0", lifespan=lifespan)
+    hosts = os.getenv("REVIEW_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver").split(",")
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[host.strip() for host in hosts], www_redirect=False)
+    app.add_middleware(RequestLimits)
+    origins = [value.strip() for value in os.getenv("REVIEW_CORS_ORIGINS", "").split(",") if value.strip()]
+    if any("*" in origin for origin in origins):
+        raise ValueError("CORS requires explicit origins")
+    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"],
+                       allow_headers=["Authorization", "Content-Type", "X-Review-Upload"], allow_credentials=False)
+
+    @app.middleware("http")
+    async def security_headers(request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         )
-        
-        if "error" in result:
-            raise HTTPException(status_code=404, detail=result["error"])
-            
-        # Store in cache
-        CACHE[cache_key] = result
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def sanitized_validation(_request, error):
+        detail = [{"location": list(item["loc"]), "type": item["type"]} for item in error.errors()]
+        return JSONResponse({"detail": detail}, 422)
+
+    def guard(authorization: str = Header(default="")):
+        if token:
+            supplied = authorization.removeprefix("Bearer ") if authorization.startswith("Bearer ") else ""
+            if not secrets.compare_digest(supplied.encode(), token.encode()):
+                raise HTTPException(401, "Authorization required", headers={"WWW-Authenticate": "Bearer"})
+
+    def service(request: Request):
+        return request.app.state.service
+
+    def jobs(request: Request):
+        return request.app.state.jobs
+
+    @app.get("/healthz")
+    def health(intelligence: Intelligence = Depends(service)):
+        if not intelligence.corpus.check():
+            raise HTTPException(503, "Storage unavailable")
+        return {"status": "ok", "version": ANALYSIS_VERSION}
+
+    @app.get("/api/v1/products", dependencies=[Depends(guard)])
+    def products(intelligence: Intelligence = Depends(service)):
+        return intelligence.corpus.list_products()
+
+    def ingest_checked(batch, intelligence):
+        try:
+            outcome = intelligence.corpus.ingest(batch)
+        except ValueError as error:
+            raise HTTPException(409, "Conflicting source review identity") from error
+        logger.info("review_ingest received=%s inserted=%s duplicates=%s",
+                    outcome["received"], outcome["inserted"], outcome["duplicates"])
+        return outcome
+
+    @app.post("/api/v1/reviews", response_model=IngestResult, dependencies=[Depends(guard)])
+    def ingest(batch: IngestRequest, intelligence: Intelligence = Depends(service)):
+        return ingest_checked(batch, intelligence)
+
+    @app.post("/api/v1/uploads", response_model=IngestResult, dependencies=[Depends(guard)])
+    async def upload(request: Request, platform: Literal["amazon", "flipkart", "manual", "research"], market: str,
+                     identifier: str, source_name: str, file_format: Literal["csv", "jsonl"], title: str | None = None,
+                     version: str | None = None, source_url: str | None = None,
+                     intelligence: Intelligence = Depends(service)):
+        from starlette.concurrency import run_in_threadpool
+        if request.headers.get("X-Review-Upload") != "1":
+            raise HTTPException(415, "Uploads require X-Review-Upload: 1")
+        body = await request.body()
+
+        def import_rows():
+            try:
+                batch = IngestRequest(product=Product(platform=platform, market=market, identifier=identifier, title=title),
+                                      source=Source(kind="upload", name=source_name, version=version, url=source_url),
+                                      reviews=parse_upload(body, file_format))
+            except (UnicodeError, csv.Error) as error:
+                raise HTTPException(422, "Upload is not valid UTF-8 CSV or JSONL") from error
+            except ValueError as error:
+                message = str(error) if type(error) is ValueError else "Invalid upload metadata or row"
+                raise HTTPException(422, message) from error
+            return ingest_checked(batch, intelligence)
+
+        return await run_in_threadpool(import_rows)
+
+    @app.post("/api/v1/analysis", response_model=AnalysisResult, dependencies=[Depends(guard)])
+    def analyze(request: AnalyzeRequest, intelligence: Intelligence = Depends(service)):
+        result = intelligence.analyze(request.product_key, request.top_k)
+        if result is None:
+            raise HTTPException(404, "No collected reviews for this product")
         return result
-        
-    except asyncio.TimeoutError:
-        raise HTTPException(
-            status_code=504, 
-            detail=f"Ollama request timed out after {timeout}s. (Mode: {os.getenv('OLLAMA_MODE', 'local')})"
-        )
-    except httpx.ConnectError:
-        raise HTTPException(status_code=503, detail="Ollama service is unreachable. Please check if 'ollama serve' is running.")
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+
+    @app.post("/api/v1/jobs", response_model=JobResult, status_code=202, dependencies=[Depends(guard)])
+    def enqueue(request: AnalyzeRequest, queue: JobQueue = Depends(jobs)):
+        return queue.submit(request.product_key, request.top_k)
+
+    @app.get("/api/v1/jobs/{identity}", response_model=JobResult, dependencies=[Depends(guard)])
+    def job_status(identity: str, queue: JobQueue = Depends(jobs)):
+        result = queue.get(identity)
+        if result is None:
+            raise HTTPException(404, "Job unavailable")
+        return result
+
+    @app.post("/api/v1/jobs/{identity}/cancel", response_model=JobResult, dependencies=[Depends(guard)])
+    def cancel_job(identity: str, queue: JobQueue = Depends(jobs)):
+        result = queue.cancel(identity)
+        if result is None:
+            raise HTTPException(404, "Job unavailable")
+        return result
+
+    @app.get("/api/v1/reviews", dependencies=[Depends(guard)])
+    def browse(product_key: Annotated[str, Query(pattern=PRODUCT_KEY)], offset: int = Query(0, ge=0),
+               limit: int = Query(30, ge=1, le=100), text: str = Query("", max_length=200),
+               language: str = Query("", max_length=30), rating: float | None = Query(None, ge=1, le=5),
+               intelligence: Intelligence = Depends(service)):
+        _, version, rows, history = intelligence.corpus.snapshot(product_key)
+        if version is None:
+            raise HTTPException(404, "No collected reviews for this product")
+        records = intelligence.review_set(product_key, rows, history)
+        filtered = [row for row in records if text.casefold() in row["text"].casefold()
+                    and (not language or row["language"] == language)
+                    and (rating is None or row["rating"] == rating)]
+        return {"dataset_version": version, "total": len(filtered), "offset": offset,
+                "reviews": filtered[offset:offset + limit]}
+
+    @app.post("/api/v1/answer", response_model=AnswerResult, dependencies=[Depends(guard)])
+    def answer(request: QuestionRequest, intelligence: Intelligence = Depends(service)):
+        result = intelligence.answer(request.product_key, request.question, request.top_k)
+        if result is None:
+            raise HTTPException(404, "No collected reviews for this product")
+        return result
+
+    @app.post("/api/v1/compare", dependencies=[Depends(guard)])
+    def compare(request: CompareRequest, intelligence: Intelligence = Depends(service)):
+        if len(set(request.product_keys)) != len(request.product_keys):
+            raise HTTPException(422, "Select distinct product variants")
+        results = []
+        for key in request.product_keys:
+            row = intelligence.analyze(key, top_k=4)
+            if row is None:
+                raise HTTPException(404, "A selected product has no collected reviews")
+            results.append(row)
+        return {"identity_resolution": "separate_variants", "products": results}
+
+    @app.post("/api/summarize", dependencies=[Depends(guard)])
+    def legacy(request: LegacyRequest, intelligence: Intelligence = Depends(service)):
+        if request.platform not in {"amazon", "flipkart", "manual", "research"}:
+            return {"status": "unsupported_platform", "total_reviews": 0, "raw_rating": None,
+                    "trust_adjusted_rating": None, "summary_text": "This platform has no acquisition adapter."}
+        default_market = "in" if request.platform == "flipkart" else "com" if request.platform == "amazon" else "local"
+        try:
+            product = Product(platform=request.platform, market=request.market or default_market,
+                              identifier=request.product_id, title=request.product_title)
+        except ValueError as error:
+            raise HTTPException(422, "A canonical product identifier is required") from error
+        result = intelligence.analyze(product.key)
+        if result is None:
+            return {"status": "unavailable", "total_reviews": 0, "raw_rating": None, "trust_adjusted_rating": None,
+                    "down_weighted_count": None, "aspects": [], "summary_text": "No collected reviews for this product."}
+        return {**result, "down_weighted_count": None}
+
+    if WEB.exists():
+        app.mount("/assets", StaticFiles(directory=WEB), name="workspace_assets")
+
+        @app.get("/", include_in_schema=False)
+        def workspace():
+            return FileResponse(WEB / "index.html")
+    return app
+
+
+app = create_app()
