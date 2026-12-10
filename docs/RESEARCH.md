@@ -48,6 +48,35 @@ python -m eval.transformer --input data/labelled/approved-risk.jsonl --checkpoin
 
 These are candidate research directions. The experiments establish repeatable comparisons within their respective fixtures. Novelty, multilingual generalization and marketplace efficacy remain open.
 
+## Bilingual claim-equivalence pilot
+
+The [offline pilot](results/review-pair-similarity.json) compares character trigrams, E5 cosine, and E5 cosine with numeric mismatch abstention using 30 authored English, Hindi and Marathi pairs. Product groups and normalized text are disjoint across 12 validation and 18 test pairs. The threshold for each method is chosen only on validation by F1, with precision and higher threshold as tie breakers. Negatives include related statements and contradictions. Labels describe the equivalence of claims. They carry no information about whether a reviewer copied text or manipulated a rating. [E5 model card](https://huggingface.co/intfloat/multilingual-e5-small)
+
+| Test method | Precision | Recall | F1 | Contradictions flagged | Abstentions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Character trigrams | .333 | 1.000 | .500 | 6 | 0 |
+| E5 cosine | .714 | .833 | .769 | 2 | 0 |
+| E5 with numeric mismatch abstention | .800 | .667 | .727 | 1 | 4 |
+
+E5 misidentified two contradictory statements as equivalent. Numeric mismatch abstention prevented one of those errors and rejected a valid translation that expressed one year as twelve months. The serving code still uses lexical near-duplicate suppression. Cross-lingual pair scores do not suppress reviews, alter suitability or affect credibility. Acquire bilingual judgements that include equivalent units, negation, opposite polarity, mixed-language text and marketplace terminology before testing any serving policy.
+
+~~~powershell
+python -m eval.review_pair_similarity --model-path data/models/multilingual-e5-small --revision 614241f622f53c4eeff9890bdc4f31cfecc418b3
+~~~
+
+To supply approved labels, pass `--pairs data/approved-pairs.jsonl`. Each line requires `group`, `split` (`validation` or `test`), `left_language`, `right_language`, `left`, `right`, `label` (0 or 1), and `case` such as `contradiction`. Keep these records under ignored local storage.
+
+## Blinded shopping review judgments
+
+Create a private `scenarios.jsonl` with `case_id`, `product_key`, `intent`, `question` and `split` per line. Assign whole variants to either validation or test before sampling. The preparation command reads SQLite in read-only mode and rejects normalized text overlap between the input variants across splits. It pools lexical matches and a fixed-seed random sample, so an eventual comparison describes the judged pool. An initial real-data smoke exposed shared text across variants. Excluding two overlapping variants produced 48 tasks per rater across four variants from the published Digital Music corpus. Independent judgments received so far total zero.
+
+~~~powershell
+python -m eval.shopping_judgements prepare --database data/amazon-pilot.sqlite --scenarios data/scenarios.jsonl --output data/shopping-judgments
+python -m eval.shopping_judgements check --manifest data/shopping-judgments/private-manifest.jsonl --rater-a data/shopping-judgments/rater-a.jsonl --rater-b data/shopping-judgments/rater-b.jsonl
+~~~
+
+Use two independent raters with permission to read the supplied excerpts. Each receives a shuffled packet without stars, helpful votes, source identities or model scores. For relevance, assign 0 for unrelated, 1 for peripheral, 2 for partly answering the intent, and 3 for directly answering it. For informativeness, assign 0 for no usable detail, 1 for an unsupported generic statement, 2 for a concrete usable observation, and 3 for context or limitations that help evaluate the observation. Keep the manifest and texts private. Resolve each disagreement by recording the adjudicator's `candidate_id`, `relevance` and `informativeness` in a separate JSONL, then rerun `check` with `--adjudicated` and `--resolved-output`. The checker reports per-dimension agreement and refuses a labelled-set export while disagreements remain.
+
 ## Reproduce the published-data benchmarks
 
 Use the pinned multilingual E5-small repository revision `614241f622f53c4eeff9890bdc4f31cfecc418b3`. The verified weights file SHA-256 was `1a55775f53449dac10a2bcbc312469fac40b96d53198c407081a831f81c98477`. Keep the checkpoint outside version control. [Model card](https://huggingface.co/intfloat/multilingual-e5-small)

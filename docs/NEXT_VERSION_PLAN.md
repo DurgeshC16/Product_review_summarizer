@@ -10,3 +10,19 @@
 Keep the existing corpus, review APIs and dashboard. Use a dedicated hosting deployment and credentials per user or trusted household until the corpus has tenant-level isolation. Keep optional embeddings and Ollama behind existing configuration, and preserve research classifier abstention in serving.
 
 Test whether aspect coverage and explicit user priorities improve nDCG@5 and the visibility of critical evidence over BM25. Measure latency separately from relevance. Treat early authored fixtures as regression diagnostics and reserve any generalization claims for independent human judgements and permitted live validation.
+
+## Readiness against the shopping scope
+
+| Original task | Verified state | Remaining requirement |
+| --- | --- | --- |
+| 1. Repository audit | Complete for the available history and binaries | Repeat before publication if the remote changes. |
+| 2. Acquisition | Variant-scoped Amazon India and conservative Flipkart fixture flows, explicit next-page links, deduplication and source metadata | Approved live layouts, authorized data interfaces and independently measured extraction coverage. |
+| 3. Extension | Installed MV3 code exercised in Chromium with persisted settings, comparison state and narrow layouts | Release approval and live usability on supported shopping pages. |
+| 4. Personalization | Editable rule-based intent, optional E5, priority-weighted qualitative fit and exact evidence | Independent shopper judgments, relevant cross-encoder comparisons and wider locale coverage. |
+| 5. Review explorer | Filters, exact source navigation and same-language lexical duplicate suppression | Independently evaluated informativeness and safe cross-lingual duplicate handling. The offline pair diagnostic found contradictory claims among high-similarity pairs. |
+| 6. Reliability | Reported-duration cohorts and recurring aspect reports scoped to the exact variant | Real-data annotation of reported use and defect clusters, plus broader language validation. |
+| 7. Q&A | Product-scoped excerpts, bounded follow-up and optional Ollama evidence selection | Human evaluation of answer relevance, coverage and conversational usefulness. |
+| 8. Comparison | Saved exact variants and shared priorities, with dated offer observations where available | Verified cross-platform entity mapping and retailer price availability. |
+| 9. Research | Prior validated experiments retained. Offline bilingual comparison measured and blinded rating packs prepared | Independent shopping labels and calibrated in-domain credibility evaluation. |
+| 10. Deployment | Private HTTPS path tested locally with authentication. Unpacked extension and ZIP available locally | Operator-managed backend, retention process, privacy and Web Store review. |
+| 11. QA | Local API, Chromium and real-data catalogue smokes pass | Approved marketplace compatibility, comparative user testing and production latency. |

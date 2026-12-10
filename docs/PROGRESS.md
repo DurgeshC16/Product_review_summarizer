@@ -1,5 +1,13 @@
 # Progress
 
+## Shopping release continuation
+
+- Kept publication pending and created a [task-by-task readiness table](NEXT_VERSION_PLAN.md#readiness-against-the-shopping-scope). Added user-triggered, same-variant next-page navigation to the Amazon fixture flow. Regression tests cover mismatched links, tracking parameters, repeated imports and variant switches.
+- Tightened reported-use extraction so delivery, warranty and speculative dates do not inflate long-term ownership cohorts. Added regression cases for English, Hindi and Marathi text.
+- Ran the [offline bilingual comparison](RESEARCH.md#bilingual-claim-equivalence-pilot). Across 18 test pairs, E5 cosine reached .769 F1 and flagged 2 contradictions. Numeric mismatch abstention cut the false-positive count to 1 and lowered recall to .667. Serving remains unchanged by the experiment.
+- Implemented [blinded judgment preparation and agreement checking](RESEARCH.md#blinded-shopping-review-judgments). The real published-data run prepared 48 tasks per rater after excluding two variants with shared text. The generated packets are stored under ignored `data/`. No independent labels have been returned.
+- Verified 32 Python tests on Windows and reran the pinned Ubuntu Chromium dashboard, adapter and MV3 flows. The extension test reloaded the panel and restored the product, saved selection and editable priorities before navigating to the next page. The local authenticated HTTPS run also passed. Rebuilt the 11-entry extension ZIP under ignored `data/`.
+
 ## Shopping Copilot pilot
 
 - Audited the local prototype tag, the published `f98de85` snapshot and its remotes. The baseline passed 20 Python tests and both browser checks. A 2,000-row fixture profile measured 134.75 ms median analysis. See [the audit](AUDIT.md) and [the next-version plan](NEXT_VERSION_PLAN.md).
