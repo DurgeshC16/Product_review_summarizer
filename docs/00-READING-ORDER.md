@@ -12,6 +12,8 @@ Read these chapters in order to follow the work from the original repository aud
 | [06. UI and UX refresh](06-ui-ux-refresh.md) | Workspace redesign, interaction details, accessibility, and browser verification |
 | [07. Final project report](07-final-project-report.md) | Outcomes, status by capability, reproduction, and remaining evidence gaps |
 
-The development series starts at `68d0c0a` and includes the audit, provenance-first platform, controlled benchmarks, published-data validation and accessibility work. Compare its tracked changes with `git diff --name-status 68d0c0a..HEAD`.
+The development series starts at `68d0c0a` and includes the audit, provenance-first platform, controlled benchmarks, published-data validation and accessibility work. The `prototype-baseline` tag identifies the same source snapshot in the published repository. Compare tracked changes with `git diff --name-status prototype-baseline..HEAD`.
+
+Commit hashes in the audit and reports identify the original development checkout. The publication preserves work and contributor names and uses GitHub no-reply addresses for its copy of the development history.
 
 Use [the results reference](RESULTS.md) for the original experiment summaries and [the aggregate artifacts](results/) for exact machine-readable values. [Data preparation](DATA.md), [architecture](ARCHITECTURE.md), [API](API.md), [research commands](RESEARCH.md), and [operations](OPERATIONS.md) are the implementation references.

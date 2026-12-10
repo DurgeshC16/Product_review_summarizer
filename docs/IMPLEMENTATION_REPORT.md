@@ -48,7 +48,7 @@ Bounded trust weighting produced .3396-star mean absolute error against simulate
 | Test and deployment | `tests/platform/`, `tests/browser/`, `pytest.ini`, `Dockerfile`, `docker-compose.yml`, `compose.production.yml`, dependency files, `.env.example`, `.dockerignore`, `.gitignore` and CI workflow |
 | Documentation | `README.md`, `DEMO.md`, `ROADMAP.md`, `CONTRIBUTING.md` and the audit, plan, progress, API, data, research and operations guides |
 
-For the precise tracked inventory, run `git diff --name-status 68d0c0a..HEAD` on `feat/review-intelligence`. Raw data, downloaded models, private configuration and active SQLite files are excluded.
+For the precise tracked inventory, run `git diff --name-status prototype-baseline..HEAD`. Raw data, downloaded models, private configuration and active SQLite files are excluded.
 
 ## Run and continue
 

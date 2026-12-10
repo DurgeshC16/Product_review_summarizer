@@ -36,4 +36,4 @@ Commit `4a6256c` implemented the provenance-first platform. Commit `e67ca89` ext
 | `tests/`, `.github/workflows/ci.yml` | Python checks, fixture-based Chromium checks, Compose contract and dependency audit workflow |
 | `Dockerfile`, Compose files, requirements, `.env.example` | Local and production setup with optional research and embedding dependencies |
 
-The research experiments are stored separately from active review scoring. Exact file history is available with `git diff --name-status 68d0c0a..HEAD`. [Implementation reference](IMPLEMENTATION_REPORT.md)
+The research experiments are stored separately from active review scoring. The tracked file inventory is available with `git diff --name-status prototype-baseline..HEAD`. [Implementation reference](IMPLEMENTATION_REPORT.md)

@@ -43,6 +43,6 @@ Open [the workspace](http://127.0.0.1:8080/). Choose **Import reviews** for a pe
 
 ## Repository and evidence
 
-Work starts at baseline `68d0c0a`. The audit and first platform landed in `5d58667` and `4a6256c`, the controlled validation in `e67ca89`, the published-data and runtime work in `4ef6a06`, and the earlier catalog accessibility fix in `55b2a5f`. The renewed workspace and this numbered report series continue on `feat/review-intelligence`. Use `git diff --name-status 68d0c0a..HEAD` for the exact tracked inventory.
+Work starts at baseline `68d0c0a`. The audit and first platform landed in `5d58667` and `4a6256c`, the controlled validation in `e67ca89`, the published-data and runtime work in `4ef6a06`, and the earlier catalog accessibility fix in `55b2a5f`. The renewed workspace and this numbered report series were developed on `feat/review-intelligence`. Use `git diff --name-status prototype-baseline..HEAD` for the exact tracked inventory in the published repository.
 
 Aggregate metrics, reproducible commands and figure sources are tracked in the repository. Downloaded raw reviews, checkpoints, credentials and working databases reside in ignored local storage.
