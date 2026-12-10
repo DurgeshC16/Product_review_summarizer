@@ -77,9 +77,10 @@ class JobQueue:
                                      .limit(1)).mappings().first()
             if candidate is None:
                 return None
-            claimed = conn.execute(update(job_table).where(job_table.c.id == candidate["id"], available)
-                                   .values(status="running", updated_at=now, lease=lease, expires_at=now + 600))
-            if claimed.rowcount == 1:
+            claimed = conn.scalar(update(job_table).where(job_table.c.id == candidate["id"], available)
+                                  .values(status="running", updated_at=now, lease=lease, expires_at=now + 600)
+                                  .returning(job_table.c.id))
+            if claimed is not None:
                 return dict(candidate), lease
         return None
 

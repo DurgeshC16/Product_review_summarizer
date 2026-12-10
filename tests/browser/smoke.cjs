@@ -28,6 +28,12 @@ async function run() {
     await page.getByLabel("Question", { exact: true }).fill("Is the battery reliable?");
     await page.getByRole("button", { name: "Find evidence" }).click();
     await page.getByText("These collected excerpts ranked highest for your question.").waitFor();
+    await page.getByText("Battery life · 4 collected mentions").click();
+    await page.getByRole("button", { name: /^Open review/ }).first().click();
+    await page.getByText("1 matching", { exact: true }).waitFor();
+    await page.getByLabel("Find a collected product").fill("browser-fixture");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByText("1 collected product variant(s) shown.", { exact: true }).waitFor();
     assert.equal(await page.locator("#records img").count(), 0);
     await page.getByRole("button", { name: "Appearance" }).click();
     assert.match(await page.locator("html").getAttribute("data-theme"), /^(dark|light)$/);

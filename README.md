@@ -17,6 +17,8 @@ Open [the dashboard](http://127.0.0.1:8080/) or [the OpenAPI reference](http://1
 
 The API reports how many reviews were collected and rated, their languages and timestamp coverage, and available signals such as duplicate wording or shared reviewer history. An analysis can contain unassessed reviews and an unavailable trust-adjusted rating. The controlled research models are evaluated separately and excluded from marketplace inference.
 
+The published-data evaluation used 9,997 Amazon Reviews 2023 records and independently trained aspect extraction and polarity baselines on MAMS. The [results](docs/RESULTS.md) include test denominators, limitations and reproducible commands for the real-data benchmarks.
+
 ## Browser extension
 
 1. Open `chrome://extensions`, enable Developer mode, and select **Load unpacked**.

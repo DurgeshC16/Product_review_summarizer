@@ -5,15 +5,15 @@ The OpenAPI reference is at `/docs` with the machine-readable schema at `/openap
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /healthz` | Storage-backed readiness |
-| `GET /api/v1/products` | Stored canonical variants and collected review counts |
+| `GET /api/v1/products` | Canonical variants and review counts with optional literal search (`q`), `limit`, `offset` and `order=coverage` |
 | `POST /api/v1/reviews` | Write a structured batch with product, source and review records |
 | `POST /api/v1/uploads` | Raw CSV or JSONL body with explicit product and source parameters and `X-Review-Upload: 1` |
-| `GET /api/v1/reviews` | Review browsing by `product_key`, `offset`, `limit`, `text`, `language` and optional `rating` |
+| `GET /api/v1/reviews` | Review browsing by `product_key`, `offset`, `limit`, `text`, `language`, `rating` or an exact `review_id` |
 | `POST /api/v1/analysis` | Synchronous full-corpus analysis for `product_key` with optional `top_k` |
 | `POST /api/v1/jobs` | Queue an analysis and return a durable job ID |
 | `GET /api/v1/jobs/{id}` | Poll queued, running, complete, cancelled or failed state |
 | `POST /api/v1/jobs/{id}/cancel` | Cancel queued or in-progress publication. Terminal results remain available |
-| `POST /api/v1/answer` | Retrieve supporting excerpts for a `question` and canonical `product_key` |
+| `POST /api/v1/answer` | Retrieve supporting excerpts and corpus-level counts for named aspects, with exact review citations |
 | `POST /api/v1/compare` | Compare two to four independent `product_keys` |
 | `POST /api/summarize` | Legacy input compatibility with `product_id`, `platform`, optional market and title. Missing data returns `unavailable` |
 

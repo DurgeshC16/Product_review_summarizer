@@ -50,15 +50,16 @@ def sentiment(clause: str, start: int, end: int) -> str:
     return "mixed" if len(hits) > 1 else "positive" if 1 in hits else "negative" if -1 in hits else "neutral"
 
 
-def extract_aspects(reviews: list[dict]) -> list[dict]:
+def extract_aspects(reviews: list[dict], names: set[str] | None = None) -> list[dict]:
     evidence = defaultdict(dict)
+    patterns = [(name, pattern) for name, (_, pattern) in PATTERNS.items() if names is None or name in names]
     for review in reviews:
         for sentence in re.split(r"(?<=[.!?।])\s+|\n+", review["text"]):
             for clause in CLAUSES.split(sentence):
                 clause = clause.strip()
                 if not clause:
                     continue
-                for name, (_, pattern) in PATTERNS.items():
+                for name, pattern in patterns:
                     match = pattern.search(clause)
                     if match:
                         polarity = sentiment(clause, *match.span())

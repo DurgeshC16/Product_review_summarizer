@@ -110,31 +110,42 @@ class Corpus:
             conn.execute(self.insert(products).values(product_key=key, data=product.model_dump())
                          .on_conflict_do_nothing())
             for identity, reviewer, data, source_id, provenance in prepared:
-                new = conn.execute(self.insert(reviews).values(
+                new = conn.scalar(self.insert(reviews).values(
                     id=identity, product_key=key, reviewer=reviewer, timestamp=data["timestamp"], data=data
-                ).on_conflict_do_nothing()).rowcount
-                if not new:
+                ).on_conflict_do_nothing().returning(reviews.c.id))
+                if new is None:
                     existing = conn.scalar(select(reviews.c.data).where(reviews.c.id == identity))
                     # Reject incompatible content under an existing source identity.
                     fields = ("rating", "timestamp", "reviewer_id")
                     if (normalized_text(existing["text"]) != normalized_text(data["text"])
                             or any(existing[field] != data[field] for field in fields)):
                         raise ValueError("Review identity conflicts with an existing record")
-                inserted += new
-                linked += conn.execute(self.insert(sources).values(
+                inserted += int(new is not None)
+                source_link = conn.scalar(self.insert(sources).values(
                     id=source_id, review_id=identity, data=provenance
-                ).on_conflict_do_nothing()).rowcount
+                ).on_conflict_do_nothing().returning(sources.c.id))
+                linked += int(source_link is not None)
         return {"product_key": key, "received": len(prepared), "inserted": inserted,
                 "duplicates": len(prepared) - inserted, "source_links_added": linked}
 
-    def list_products(self) -> list[dict]:
+    def list_products(self, query: str = "", limit: int | None = None, offset: int = 0,
+                      order: str = "key") -> list[dict]:
         from sqlalchemy import func
+        from sqlalchemy import or_
         with self.engine.connect() as conn:
             counts = select(reviews.c.product_key, func.count().label("total")).group_by(
                 reviews.c.product_key).subquery()
-            rows = conn.execute(select(products.c.product_key, products.c.data, counts.c.total)
-                                .join(counts, products.c.product_key == counts.c.product_key)
-                                .order_by(products.c.product_key)).all()
+            statement = select(products.c.product_key, products.c.data, counts.c.total).join(
+                counts, products.c.product_key == counts.c.product_key)
+            if query:
+                needle = query.lower()
+                title = products.c.data["title"].as_string()
+                statement = statement.where(or_(func.lower(products.c.product_key).contains(needle, autoescape=True),
+                                                 func.lower(title).contains(needle, autoescape=True)))
+            if order == "coverage":
+                statement = statement.order_by(counts.c.total.desc())
+            statement = statement.order_by(products.c.product_key).offset(offset).limit(limit)
+            rows = conn.execute(statement).all()
         return [{**row.data, "product_key": row.product_key, "total_reviews": row.total} for row in rows]
 
     def snapshot(self, key: str) -> tuple[dict | None, str | None, list[dict], list[dict]]:

@@ -64,6 +64,29 @@ def plot(controlled, graph, retrieval, output):
     save(fig, output, "retrieval.svg")
 
 
+def plot_published(amazon, aspects, ott, output):
+    fig, axes = plt.subplots(1, 3, figsize=(13, 4), layout="constrained")
+    retrieval = amazon["metrics"]
+    polarity = aspects["gold_span_polarity"]
+    risk = ott["metrics"]
+    panels = [
+        ("Amazon title retrieval", "nDCG@5", ("BM25", "E5-small", "Hybrid"),
+         [retrieval[key]["ndcg"] for key in ("bm25", "dense", "hybrid_diverse")]),
+        ("MAMS gold-span polarity", "Macro-F1", ("Rules", "E5-small"),
+         [polarity[key]["macro_f1"] for key in ("platform_rules", "frozen_e5")]),
+        ("Ott hotel deception", "Average precision", ("Char n-grams", "E5-small", "Average fusion"),
+         [risk[key]["pr_auc_ap"] for key in ("character_ngram", "frozen_e5", "equal_fusion")]),
+    ]
+    for ax, (title, label, methods, scores) in zip(axes, panels):
+        bars = ax.barh(methods, scores, color="#26775e")
+        ax.bar_label(bars, fmt="%.3f", padding=3, fontsize=9)
+        ax.set(xlim=(0, 1.12), xlabel=label, title=title)
+        ax.invert_yaxis()
+        ax.axvline(1, linewidth=.7, color="#444", alpha=.27)
+    fig.suptitle("Published-data pilot evaluations")
+    save(fig, output, "published-pilots.svg")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("data/experiments"))
@@ -71,6 +94,9 @@ def main():
     args = parser.parse_args()
     plot(report(args.root / "controlled" / "report.json"), report(args.root / "graph" / "report.json"),
          report(args.root / "retrieval" / "report.json"), args.output)
+    pilots = [args.root / name / "report.json" for name in ("amazon-pilot", "mams", "ott")]
+    if all(path.exists() for path in pilots):
+        plot_published(*(report(path) for path in pilots), args.output)
 
 
 if __name__ == "__main__":

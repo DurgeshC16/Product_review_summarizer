@@ -28,7 +28,10 @@ class OllamaEvidenceProvider:
         cloud = mode == "cloud"
         model = os.getenv("OLLAMA_MODEL_CLOUD" if cloud else "OLLAMA_MODEL_LOCAL",
                           "gpt-oss:20b-cloud" if cloud else "llama3.1:8b")
-        return cls(mode, os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434"), model)
+        timeout = float(os.getenv("REVIEW_OLLAMA_TIMEOUT", "25"))
+        if not 1 <= timeout <= 90:
+            raise ValueError("REVIEW_OLLAMA_TIMEOUT must be between 1 and 90 seconds")
+        return cls(mode, os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434"), model, timeout)
 
     def select(self, query: str, evidence: list[dict]) -> tuple[list[dict], dict]:
         # Send only opaque IDs and bounded extracts. Never send reviewer identities or source metadata.

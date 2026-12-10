@@ -10,6 +10,7 @@ services:
       REVIEW_API_KEY: ${REVIEW_API_KEY:?Set the API key}
       REVIEW_ALLOWED_HOSTS: ${REVIEW_ALLOWED_HOSTS:-127.0.0.1,localhost}
       REVIEW_AUTO_MIGRATE: "0"
+      WEB_CONCURRENCY: ${REVIEW_API_WORKERS:-1}
     depends_on:
       migrate:
         condition: service_completed_successfully

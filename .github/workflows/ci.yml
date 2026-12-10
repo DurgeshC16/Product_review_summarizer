@@ -62,3 +62,22 @@ jobs:
       - run: curl --fail http://127.0.0.1:8080/healthz
       - if: always()
         run: docker compose logs && docker compose down
+  production-contract:
+    runs-on: ubuntu-latest
+    env:
+      REVIEW_API_WORKERS: "2"
+      COMPOSE_FILE: docker-compose.yml:compose.production.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: |
+          mkdir -p data
+          python -c "import secrets; print('REVIEW_API_KEY=' + secrets.token_hex(24)); print('REVIEW_POSTGRES_PASSWORD=' + secrets.token_hex(24))" > data/compose-qa.env
+          docker compose --project-name review-ci --env-file data/compose-qa.env up --build -d --wait
+          python -m tests.compose_smoke --env-file data/compose-qa.env
+      - if: always()
+        run: docker compose --project-name review-ci --env-file data/compose-qa.env down

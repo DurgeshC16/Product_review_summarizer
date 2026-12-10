@@ -1,0 +1,277 @@
+{
+  "dataset": "Ott Deceptive Opinion Spam Corpus v1.4",
+  "source_url": "https://myleott.com/op_spam_v1.4.zip",
+  "archive_sha256": "e3a61b3709ccaca842aeec7f525e273988cf3b1bab35151712cf89759a6724fa",
+  "label_provenance": "commissioned deceptive hotel text and platform-collected comparison text",
+  "evaluation": "official folds 1-3 train, 4 calibration, 5 test; disjoint hotels and exact texts",
+  "split_rows": [
+    956,
+    320,
+    320
+  ],
+  "split_hotels": [
+    12,
+    4,
+    4
+  ],
+  "discarded_exact_texts": {
+    "0": 4
+  },
+  "encoder_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+  "deployment_scope": "offline non-commercial benchmark",
+  "metrics": {
+    "training_prevalence": {
+      "pr_auc_ap": 0.5,
+      "roc_auc": 0.5,
+      "macro_f1": 0.3333333333333333,
+      "precision": 0.5,
+      "recall": 1.0,
+      "brier": 0.2500043766740778,
+      "ece_10": 0.0020920502092049986,
+      "confusion_matrix": [
+        [
+          0,
+          160
+        ],
+        [
+          0,
+          160
+        ]
+      ],
+      "ap_hotel_bootstrap_interval_95": [
+        0.5,
+        0.5
+      ],
+      "review_polarity": {
+        "positive": {
+          "pr_auc_ap": 0.5,
+          "roc_auc": 0.5,
+          "macro_f1": 0.3333333333333333,
+          "precision": 0.5,
+          "recall": 1.0,
+          "brier": 0.2500043766740778,
+          "ece_10": 0.0020920502092049986,
+          "confusion_matrix": [
+            [
+              0,
+              80
+            ],
+            [
+              0,
+              80
+            ]
+          ]
+        },
+        "negative": {
+          "pr_auc_ap": 0.5,
+          "roc_auc": 0.5,
+          "macro_f1": 0.3333333333333333,
+          "precision": 0.5,
+          "recall": 1.0,
+          "brier": 0.2500043766740778,
+          "ece_10": 0.0020920502092049986,
+          "confusion_matrix": [
+            [
+              0,
+              80
+            ],
+            [
+              0,
+              80
+            ]
+          ]
+        }
+      }
+    },
+    "character_ngram": {
+      "pr_auc_ap": 0.953425503386622,
+      "roc_auc": 0.953359375,
+      "macro_f1": 0.8937458494472441,
+      "precision": 0.8888888888888888,
+      "recall": 0.9,
+      "brier": 0.08281085550393023,
+      "ece_10": 0.03821684270977105,
+      "confusion_matrix": [
+        [
+          142,
+          18
+        ],
+        [
+          16,
+          144
+        ]
+      ],
+      "ap_hotel_bootstrap_interval_95": [
+        0.9338144677129696,
+        0.9734050344224562
+      ],
+      "review_polarity": {
+        "positive": {
+          "pr_auc_ap": 0.9603906441777452,
+          "roc_auc": 0.9653125,
+          "macro_f1": 0.8937458494472441,
+          "precision": 0.8888888888888888,
+          "recall": 0.9,
+          "brier": 0.07119533919964113,
+          "ece_10": 0.04736212084602157,
+          "confusion_matrix": [
+            [
+              71,
+              9
+            ],
+            [
+              8,
+              72
+            ]
+          ]
+        },
+        "negative": {
+          "pr_auc_ap": 0.9464950888799089,
+          "roc_auc": 0.9378124999999999,
+          "macro_f1": 0.8937458494472441,
+          "precision": 0.8888888888888888,
+          "recall": 0.9,
+          "brier": 0.09442637180821936,
+          "ece_10": 0.07757417992022769,
+          "confusion_matrix": [
+            [
+              71,
+              9
+            ],
+            [
+              8,
+              72
+            ]
+          ]
+        }
+      }
+    },
+    "frozen_e5": {
+      "pr_auc_ap": 0.9090552578641505,
+      "roc_auc": 0.9144921874999999,
+      "macro_f1": 0.8468376068376069,
+      "precision": 0.8580645161290322,
+      "recall": 0.83125,
+      "brier": 0.11793271945019071,
+      "ece_10": 0.04402056276829714,
+      "confusion_matrix": [
+        [
+          138,
+          22
+        ],
+        [
+          27,
+          133
+        ]
+      ],
+      "ap_hotel_bootstrap_interval_95": [
+        0.896345178592607,
+        0.9316612339130884
+      ],
+      "review_polarity": {
+        "positive": {
+          "pr_auc_ap": 0.9086368480616697,
+          "roc_auc": 0.9201562500000001,
+          "macro_f1": 0.8624140087554721,
+          "precision": 0.8452380952380952,
+          "recall": 0.8875,
+          "brier": 0.11104843621748736,
+          "ece_10": 0.06737770659205898,
+          "confusion_matrix": [
+            [
+              67,
+              13
+            ],
+            [
+              9,
+              71
+            ]
+          ]
+        },
+        "negative": {
+          "pr_auc_ap": 0.9093866429509774,
+          "roc_auc": 0.90609375,
+          "macro_f1": 0.8307143696853325,
+          "precision": 0.8732394366197183,
+          "recall": 0.775,
+          "brier": 0.12481700268289404,
+          "ece_10": 0.05300945636692764,
+          "confusion_matrix": [
+            [
+              71,
+              9
+            ],
+            [
+              18,
+              62
+            ]
+          ]
+        }
+      }
+    },
+    "equal_fusion": {
+      "pr_auc_ap": 0.9555141555403515,
+      "roc_auc": 0.9546484375000001,
+      "macro_f1": 0.8812453611469198,
+      "precision": 0.8765432098765432,
+      "recall": 0.8875,
+      "brier": 0.08724077027481783,
+      "ece_10": 0.07724493126688924,
+      "confusion_matrix": [
+        [
+          140,
+          20
+        ],
+        [
+          18,
+          142
+        ]
+      ],
+      "ap_hotel_bootstrap_interval_95": [
+        0.937432542951244,
+        0.9784766891544473
+      ],
+      "review_polarity": {
+        "positive": {
+          "pr_auc_ap": 0.9647753916648867,
+          "roc_auc": 0.9678125,
+          "macro_f1": 0.8937458494472441,
+          "precision": 0.8888888888888888,
+          "recall": 0.9,
+          "brier": 0.07750851700511704,
+          "ece_10": 0.09083428985756171,
+          "confusion_matrix": [
+            [
+              71,
+              9
+            ],
+            [
+              8,
+              72
+            ]
+          ]
+        },
+        "negative": {
+          "pr_auc_ap": 0.9479548197288379,
+          "roc_auc": 0.9412499999999999,
+          "macro_f1": 0.8687448728465956,
+          "precision": 0.8641975308641975,
+          "recall": 0.875,
+          "brier": 0.09697302354451862,
+          "ece_10": 0.09182038759484887,
+          "confusion_matrix": [
+            [
+              69,
+              11
+            ],
+            [
+              10,
+              70
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "wall_seconds": 56.697
+}

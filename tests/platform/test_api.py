@@ -193,3 +193,35 @@ def test_workspace_and_openapi_without_external_assets(client):
     assert '/assets/apidocs.js' in client.get("/docs").text
     assert "/api/v1/jobs" in client.get("/openapi.json").json()["paths"]
     assert client.get("/api/v1/products", headers={"Host": "unexpected.example"}).status_code == 400
+
+
+def test_product_search_order_and_literal_wildcards(client):
+    first = {"platform": "manual", "market": "local", "identifier": "a", "title": "Studio speaker"}
+    second = {"platform": "manual", "market": "local", "identifier": "b", "title": "Studio 100% speaker"}
+    assert client.post("/api/v1/reviews", json=batch([{"text": "Sound is clear"}], first)).is_success
+    assert client.post("/api/v1/reviews", json=batch(
+        [{"text": "Sound is clear"}, {"text": "Bass is too loud"}], second)).is_success
+    most = client.get("/api/v1/products", params={"q": "STUDIO", "order": "coverage", "limit": 1}).json()
+    assert [item["identifier"] for item in most] == ["b"]
+    other = client.get("/api/v1/products", params={"q": "studio", "order": "coverage", "offset": 1}).json()
+    assert [item["identifier"] for item in other] == ["a"]
+    literal = client.get("/api/v1/products", params={"q": "%"}).json()
+    assert [item["identifier"] for item in literal] == ["b"]
+
+
+def test_question_findings_use_full_corpus_and_open_exact_citations(client):
+    rows = [{"text": "The battery is excellent.", "rating": 5},
+            {"text": "The battery is poor.", "rating": 1},
+            {"text": "Battery life is good.", "rating": 4},
+            {"text": "Sound is excellent.", "rating": 5}]
+    assert client.post("/api/v1/reviews", json=batch(rows)).is_success
+    answer = client.post("/api/v1/answer", json={"product_key": KEY, "question": "How is the battery?", "top_k": 1})
+    data = answer.json()
+    assert len(data["evidence"]) == 1
+    finding, = data["aspect_findings"]
+    assert finding["aspect"] == "Battery life" and finding["review_count"] == 3
+    assert finding["counts"]["positive"] == 2 and finding["counts"]["negative"] == 1
+    for item in finding["evidence"]:
+        resolved = client.get("/api/v1/reviews", params={"product_key": KEY, "review_id": item["review_id"]}).json()
+        assert resolved["total"] == 1
+        assert item["quotes"][0] in resolved["reviews"][0]["text"]

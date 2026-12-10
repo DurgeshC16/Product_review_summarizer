@@ -37,6 +37,6 @@ For the configuration with PostgreSQL, Redis and required bearer authentication,
 docker compose -f docker-compose.yml -f compose.production.yml up --build --wait
 ~~~
 
-Containers publish the API on host loopback only. The production configuration has been checked with `docker compose config --quiet`. End-to-end PostgreSQL, Redis and Docker execution still require a running engine. The app uses a single corpus and single access boundary. An external deployment would also require production TLS termination, identity and tenancy design, retention automation, observability and load testing.
+Containers publish the API on host loopback only. The PostgreSQL and Redis overlay passed the authenticated local Compose smoke with two API workers (`REVIEW_API_WORKERS=2`). The app uses a single corpus and access boundary. An external deployment would also require TLS termination, identity and tenancy design, retention automation, observability and load testing.
 
 For Ollama, set `REVIEW_GENERATION=local` or `cloud` and set the trusted `OLLAMA_HOST`. The default is `off`. With Compose, enable the `ollama` profile and explicitly pull a model only after checking local disk. The provider selects existing review span IDs and reports usage counters when present.

@@ -6,6 +6,8 @@ const other = byId("other");
 const state = { analysis: null, task: null, offset: 0 };
 const settingsKey = "review-intelligence-token";
 const recentKey = "review-intelligence-recent";
+let catalogRequest = 0;
+let evidenceRequest = 0;
 byId("token").value = sessionStorage.getItem(settingsKey) || "";
 document.documentElement.dataset.theme = localStorage.getItem("review-intelligence-theme") ||
   (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
@@ -46,22 +48,40 @@ async function api(path, { data, body, signal } = {}) {
   return result;
 }
 
-async function refresh(selected) {
+async function refresh(selected, query = "") {
+  const request = ++catalogRequest;
   try {
-    const data = await api("/api/v1/products");
+    const params = new URLSearchParams({q: query, limit: "50", order: "coverage"});
+    const data = await api("/api/v1/products?" + params);
+    if (selected && !data.some(item => item.product_key === selected)) {
+      const exact = await api("/api/v1/products?" + new URLSearchParams({q: selected, limit: "1"}));
+      if (exact[0]?.product_key === selected) data.unshift(exact[0]);
+    }
+    if (request !== catalogRequest) return;
     for (const menu of [products, other]) {
+      const previous = menu.value;
       menu.length = 1;
       for (const product of data) {
-        const label = (product.title || product.identifier) + " · " + product.platform + " / " + product.market;
+        const label = (product.title || product.identifier) + " · " + product.platform + " / " + product.market +
+          " · " + product.total_reviews + (product.total_reviews === 1 ? " review" : " reviews");
         menu.add(new Option(label, product.product_key));
       }
+      if (data.some(item => item.product_key === previous)) menu.value = previous;
     }
     if (selected) products.value = selected;
-    status(data.length ? data.length + " collected product variant(s) available." : "Import reviews to analyze your first product.");
+    if (query && !data.length) status("No collected products match this search.");
+    else if (data.length >= 50) status("Showing the products with the most collected reviews. Search to narrow the list.");
+    else if (data.length) status(data.length + " collected product variant(s) shown.");
+    else status("Import reviews to analyze your first product.");
   } catch (error) {
-    status(error.message);
+    if (request === catalogRequest) status(error.message);
   }
 }
+
+byId("product-search").addEventListener("submit", event => {
+  event.preventDefault();
+  refresh(undefined, byId("product-query").value.trim());
+});
 
 function clearResults() {
   for (const id of ["answer", "records", "compare-results", "timeline", "graph", "distribution", "credibility"]) {
@@ -177,9 +197,9 @@ function showRecent(newAnalysis) {
   for (const item of items) {
     const button = node("button", item.title, "quiet");
     button.type = "button";
-    button.addEventListener("click", () => {
-      products.value = item.key;
-      analyze();
+    button.addEventListener("click", async () => {
+      await refresh(item.key);
+      if (products.value === item.key) analyze();
     });
     place.append(button);
   }
@@ -234,17 +254,19 @@ function renderAnalysis(data) {
   showRecent(data);
 }
 
-async function browse() {
+async function browse(reviewId) {
   const analysis = state.analysis;
   if (!analysis) return;
-  const fields = new URLSearchParams(new FormData(byId("filter")));
+  const request = ++evidenceRequest;
+  const fields = reviewId ? new URLSearchParams({review_id: reviewId}) :
+    new URLSearchParams(new FormData(byId("filter")));
   fields.set("product_key", analysis.product.product_key);
-  fields.set("offset", state.offset);
+  fields.set("offset", reviewId ? 0 : state.offset);
   fields.set("limit", 10);
   if (!fields.get("rating")) fields.delete("rating");
   try {
     const response = await api("/api/v1/reviews?" + fields);
-    if (analysis !== state.analysis) return;
+    if (analysis !== state.analysis || request !== evidenceRequest) return;
     if (response.dataset_version !== analysis.dataset_version) {
       status("New reviews are available. Analyze again to refresh the snapshot.");
       return;
@@ -255,8 +277,14 @@ async function browse() {
     byId("pager").hidden = response.total <= 10;
     byId("prev").disabled = state.offset === 0;
     byId("next").disabled = state.offset + 10 >= response.total;
+    if (reviewId) {
+      const section = byId("evidence");
+      section.tabIndex = -1;
+      section.focus({preventScroll: true});
+      section.scrollIntoView({block: "start"});
+    }
   } catch (error) {
-    status(error.message);
+    if (request === evidenceRequest) status(error.message);
   }
 }
 
@@ -347,7 +375,25 @@ byId("ask").addEventListener("submit", async event => {
       panel.textContent = "The corpus has changed. Analyze again to refresh the snapshot.";
       return;
     }
-    panel.replaceChildren(node("p", result.answer, "small"), ...result.evidence.map(evidenceCard));
+    panel.replaceChildren(node("p", result.answer, "small"));
+    for (const finding of result.aspect_findings || []) {
+      const detail = node("details", undefined, "record");
+      detail.append(node("summary", finding.aspect + " · " + finding.review_count + " collected mentions"));
+      const counts = finding.counts;
+      detail.append(node("p", "Rule-based sentiment: " + counts.positive + " positive, " + counts.negative +
+        " negative, " + counts.neutral + " neutral, " + counts.mixed + " mixed.", "small"));
+      const references = node("ul");
+      for (const item of finding.evidence.slice(0, 12)) {
+        const entry = node("li");
+        const button = node("button", "Open review " + item.review_id.slice(0, 12), "quiet");
+        button.addEventListener("click", () => browse(item.review_id));
+        entry.append(node("p", item.quotes[0] || item.polarity, "small"), button);
+        references.append(entry);
+      }
+      detail.append(references);
+      panel.append(detail);
+    }
+    panel.append(...result.evidence.map(evidenceCard));
     if (result.generation.status === "degraded") panel.append(node("p", "Ollama unavailable. Showing retrieval results.", "small"));
   } catch (error) { panel.textContent = error.message; }
 });

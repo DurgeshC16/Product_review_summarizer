@@ -1,5 +1,38 @@
 # Experimental results and model cards
 
+## Real-data continuation
+
+[Published-data comparison figure](results/figures/published-pilots.svg)
+
+The Digital Music pilot imported **9,997 published reviews across 8,103 ASINs** from a pinned 10,000-row prefix. Two records exceeded the review length limit and one had empty text. The evaluation resolved **354** stored reviews to their original record locators and verified five cited excerpts from a 30-review product. The publisher's prefix is a limited historical sample. [Amazon Reviews 2023](https://amazon-reviews-2023.github.io/), [pilot report](results/amazon-pilot.json)
+
+| Retriever | Recall@5 | MRR@5 | nDCG@5 |
+| --- | ---: | ---: | ---: |
+| BM25 | .5900 | .4649 | .4908 |
+| Multilingual E5-small | .6933 | .5098 | .5474 |
+| Hybrid with diversity | .7467 | .5451 | .5877 |
+
+The 75 queries came from titles for 25 variants. Known-item relevance uses source identity and collapses identical review text. Review titles can copy text from their bodies, and other relevant reviews can be scored as misses. These values describe title-to-review retrieval, with no independent answer annotation or multilingual breakdown.
+
+The published English MAMS restaurant test split contains 500 sentences and 1,336 annotated aspect terms. Exact-span extraction F1 rose from **.018** for the marketplace lexicon to **.715** for a supervised token classifier. With gold spans, polarity macro-F1 rose from **.358** for the serving rules to **.592** for the frozen multilingual E5-small encoder with a trained linear head. End-to-end exact span-plus-polarity F1 was **.442**. The models were trained on the published training split and remain research baselines. [MAMS paper](https://aclanthology.org/D19-1654/), [aspect report](results/mams.json)
+
+Local Ollama selected evidence in two real Amazon pilot queries with **llama3.2**. All six returned excerpts resolved to the original stored review and source metadata. Both calls counted tokens, and they took 11.36 s and 0.76 s in that run. These checks establish provider integration and citation identity. [Ollama smoke report](results/ollama-pilot.json)
+
+### Labelled hotel deception benchmark
+
+Ott v1.4 supplied 1,600 hotel reviews. Four normalized duplicate texts were removed from training. The official folds yielded 956 training, 320 calibration and 320 test reviews, with 12, four and four disjoint hotels respectively. All reported probabilities were calibrated on the validation fold. [Dataset and study](https://aclanthology.org/P11-1032/), [full report](results/ott.json)
+
+| Text model | Average precision | Macro-F1 | Brier |
+| --- | ---: | ---: | ---: |
+| Training prevalence | .5000 | .3333 | .2500 |
+| Character n-grams | .9534 | .8937 | .0828 |
+| Frozen multilingual E5-small | .9091 | .8468 | .1179 |
+| Equal-weight fusion | .9555 | .8812 | .0872 |
+
+Fusion improved ranking slightly. The character baseline had the strongest fixed-threshold classification and the lowest probability error. Labels distinguish commissioned hotel reviews from platform-collected comparison reviews, so text-source and writing-style differences can contribute to these results. Test uncertainty is substantial with only four hotels. Marketplace transfer, real purchase manipulation and language transfer remain unmeasured. These models were evaluated offline and are excluded from marketplace scoring.
+
+## Prior controlled experiments
+
 The recorded runs use synthetic held-out cohorts or authored retrieval diagnostics. Marketplace fraud detection accuracy remains unmeasured. The serving path reads no research risk artifacts.
 
 ## Controlled XGBoost and fusion

@@ -5,12 +5,12 @@ import logging
 from statistics import mean
 from time import perf_counter
 
-from .aspects import extract_aspects
+from .aspects import PATTERNS, extract_aspects
 from .retrieval import retrieve
 from .schema import digest
 from .trust import graph_view, historical_observations, rating_statistics
 
-ANALYSIS_VERSION = "2026-12-v1"
+ANALYSIS_VERSION = "2026-12-v2"
 logger = logging.getLogger(__name__)
 
 
@@ -56,6 +56,15 @@ def _opinion_summary(aspects):
     return {"strengths": strengths, "weaknesses": weaknesses, "contradictions": disagreements,
             "minority_opinions": minority, "recurring_issues": [entry for entry in weaknesses
                                                                 if len(entry["review_ids"]) >= 2]}
+
+
+def _question_aspects(query, reviews):
+    named = {name for name, (_, pattern) in PATTERNS.items() if pattern.search(query)}
+    if not named:
+        return []
+    return [{"aspect": row["name"], "scope": row["scope"], "review_count": row["review_count"],
+             "counts": row["counts"], "evidence": row["evidence"]}
+            for row in extract_aspects(reviews, names=named)]
 
 
 class Intelligence:
@@ -127,11 +136,15 @@ class Intelligence:
             except (OSError, ValueError, RuntimeError, ImportError) as error:
                 logger.warning("dense_retrieval_degraded error_type=%s", type(error).__name__)
                 retrieval += " (dense unavailable)"
-        evidence = retrieve(reviews, query=query, top_k=top_k, dense=dense)
+        candidate_budget = min(24, top_k * 2) if self.provider else top_k
+        evidence = retrieve(reviews, query=query, top_k=candidate_budget, dense=dense)
         generation = {"status": "disabled"}
         if evidence and self.provider:
             evidence, generation = self.provider.select(query, evidence)
+        evidence = evidence[:top_k]
+        findings = _question_aspects(query, reviews)
         return {"status": "evidence_found" if evidence else "no_relevant_evidence", "product_key": key,
                 "dataset_version": version, "evidence": evidence, "generation": generation, "retrieval": retrieval,
+                "aspect_findings": findings,
                 "answer": ("These collected excerpts ranked highest for your question." if evidence
                            else "The collected reviews provide insufficient evidence for this question.")}

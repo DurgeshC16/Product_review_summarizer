@@ -19,6 +19,12 @@
       <p class="muted">Explore what customers say and trace findings to the collected reviews.</p></div>
       <button type="button" id="export" class="quiet" disabled>Export report</button></div>
     <section class="toolbar" aria-label="Analysis controls">
+      <form id="product-search" role="search">
+        <label for="product-query">Find a collected product
+          <input id="product-query" type="search" maxlength="120" placeholder="Title, ASIN, or product ID">
+        </label>
+        <button class="quiet" type="submit">Search</button>
+      </form>
       <label for="product">Collected product
         <select id="product"><option value="">Select a product</option></select>
       </label>

@@ -1,5 +1,19 @@
 # Progress
 
+## Continuation with network and Docker access
+
+- Verified that the remote exposes one branch, `main` at `68d0c0a`. Continued on `feat/review-intelligence`.
+- Downloaded a pinned 10,000-row Amazon Reviews 2023 prefix and imported 9,997 valid rows into ignored local SQLite storage. Added a reproducible provenance and retrieval pilot. The corpus contains 8,103 stored variants.
+- Ran the supervised MAMS aspect benchmark and tested multilingual E5-small on the real Amazon pilot. Committed aggregate outputs contain no raw review text or model weights. See [measured results](RESULTS.md).
+- Added bounded catalog search and ASIN lookup, full-corpus aspect findings in Q&A, and exact review navigation from citations. The desktop and mobile Playwright fixtures exercise the updated workspace.
+- Ran the authenticated PostgreSQL and Redis Compose stack with two API workers. The first integrated smoke exposed undefined PostgreSQL insert row counts. Review and job writes now use returned IDs, and the authenticated smoke passed after rebuilding.
+- Ran local Ollama against two questions on the real pilot and verified all returned excerpts and metadata against stored sources.
+- Ran 20 tests with the pinned FastAPI, SQLAlchemy and Pydantic dependencies. Live marketplace collection, production fraud scoring, and multilingual annotated ABSA remain open.
+- Finished the Ott v1.4 held-out hotel benchmark. Calibrated character n-grams reached .8937 macro-F1 and .0828 Brier on 320 test reviews. Marketplace manipulation assessment remains separate from this non-commercial research corpus.
+- Witnessed Redis cache degradation and verified analysis continuity. Restarted the API and verified persisted jobs and corpus versions. Built and ran the stack again with the updated web dependencies. A scan of the final image's 22 Python application packages found no OSV advisories.
+
+## Initial implementation checkpoint
+
 | Area | State | Evidence or next dependency |
 | --- | --- | --- |
 | 0. Baseline audit | Complete for available checkout | Eight reachable commits at the initial clean checkout. Shell network prevented independent remote branch enumeration. See [audit](AUDIT.md). |

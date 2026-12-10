@@ -1,5 +1,11 @@
 # Implementation report
 
+## Continuation
+
+The network-enabled continuation imported a real Amazon Reviews 2023 pilot, measured sparse and multilingual dense retrieval on source-linked title queries, evaluated trained aspect models on MAMS, and trained calibrated text baselines on the hotel-disjoint Ott benchmark. It verified local Ollama selection and ran the authenticated Compose overlay with PostgreSQL, Redis and two workers. The updated workspace supports catalog search, full-corpus aspect findings in Q&A and exact review navigation from citations. Details, scores, plots and reproduction commands are in [current results](RESULTS.md), [progress](PROGRESS.md) and [operations](OPERATIONS.md).
+
+The initial implementation checkpoint follows.
+
 ## Baseline and fixes
 
 The original checkout provided FastAPI, a Streamlit demonstration, a broad-injection Chrome extension, a FAISS/BM25/RRF prototype, Louvain graph scoring, weak-label XGBoost and an Ollama pipeline. Existing application startup, tests and legacy benchmark imports failed on missing dependencies. The audit also confirmed synthetic fallback for unsuccessful acquisition, ten-review aggregation, request-time retraining, position-based score misalignment, full trust on failure, inaccurate source metadata and unverified benchmark claims. [Audit](AUDIT.md)

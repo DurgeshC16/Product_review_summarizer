@@ -38,11 +38,21 @@ Amazon Reviews 2023 provides product review text, ratings, user identifiers and 
 
 A single excerpt from the publisher's Quick Start example was validated through normalization, persistent ingest, analysis and Q&A in ignored local storage. The analysis returned one recorded rating (3.0/5), insufficient coverage, and a source-linked excerpt. The raw category download remained blocked in the execution environment.
 
+After network access was restored, the following research pilot completed. It uses an independent SQLite database from the default user workspace. The verified preparation manifest and measured counts are in [the pilot report](results/amazon-pilot.json).
+
+~~~powershell
+python -m eval.prepare_amazon --category Digital_Music --rows 10000 --output data/amazon/digital-music-10000.jsonl
+$manifest = Get-Content data/amazon/digital-music-10000.jsonl.manifest.json | ConvertFrom-Json
+python -m src.intelligence.ingestion data/amazon/digital-music-10000.jsonl --category Digital_Music --source-url $manifest.source_url --source-revision $manifest.revision --sha256 $manifest.sha256 --limit 10000 --database-url sqlite:///data/amazon-pilot.sqlite
+$env:REVIEW_DATABASE_URL = "sqlite:///data/amazon-pilot.sqlite"
+python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8095
+~~~
+
 ## Other research sources
 
 | Source | Appropriate task and caveat |
 | --- | --- |
-| Deceptive Opinion Spam (Ott et al.) | Controlled deceptive hotel review text against sourced hotel reviews. The domain and commissioned deceptive examples limit transfer. Obtain the archive and its terms from the publisher. [Paper](https://aclanthology.org/P11-1032/) |
+| Deceptive Opinion Spam (Ott et al.) | Commissioned deceptive hotel review text against platform-collected hotel reviews. The verified author archive declares CC BY-NC-SA 3.0. The benchmark uses disjoint hotels and remains offline. [Paper](https://aclanthology.org/P11-1032/), [author archive](https://myleott.com/op_spam_v1.4.zip) |
 | YelpChi / Yelp fraud-detector benchmarks | Use only with the required terms, review-level graph alignment and available labels. Platform filtering is weak supervision, and the research graph may omit raw text. [Graph benchmark context](https://arxiv.org/abs/2008.08692) |
 | He et al. Amazon study | Direct observation of sellers buying reviews supports product-level research. Review-level labels require independent evidence. [PNAS paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC9704690/) |
 | MAMS | Multi-aspect English sentence data with distinct aspect polarities. Check the release terms before distribution. [MAMS](https://aclanthology.org/D19-1654/) |

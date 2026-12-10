@@ -40,4 +40,19 @@ node tests/browser/smoke.cjs
 node tests/browser/capture.cjs
 ~~~
 
-The capture test serves its own DOM fixture. Use a fresh browser-test database when changing fixture expectations. The local baseline environment has older core packages than the pinned environment. The remote CI workflow and production backend still require a network-enabled run.
+The capture test serves its own DOM fixture. Use a fresh browser-test database when changing fixture expectations. GitHub Actions has yet to run remotely.
+
+## Verify PostgreSQL and Redis
+
+Use a dedicated Compose project and an ignored environment file containing a disposable bearer key and database password. For a two-worker smoke, set `REVIEW_API_WORKERS=2` before starting the project.
+
+~~~powershell
+$env:REVIEW_API_WORKERS = '2'
+docker compose --project-name review-intel-qa --env-file data/compose-qa.env -f docker-compose.yml -f compose.production.yml up --build --detach --wait
+python -m tests.compose_smoke --env-file data/compose-qa.env
+python -m tests.compose_smoke --env-file data/compose-qa.env --resume
+~~~
+
+The local acceptance run verified authenticated ingest and replay, catalog search, job completion, source citations and persistence after API restart. With Redis stopped inside the dedicated QA project, the API logged a cache read/write failure and returned the same corpus version and analysis. PostgreSQL remained available. Redis was restarted afterward.
+
+The runtime dependency audit led to updated FastAPI, Starlette and python-dotenv pins. The final image's 22 installed Python application packages returned no known OSV advisories at scan time. The check covers Python packages in this image. Base image OS packages, optional research dependencies and future advisories need separate checks. [Runtime audit](results/runtime-audit.json), [Starlette advisory](https://osv.dev/vulnerability/GHSA-82w8-qh3p-5jfq), [python-dotenv advisory](https://osv.dev/vulnerability/GHSA-mf9w-mj56-hr94)

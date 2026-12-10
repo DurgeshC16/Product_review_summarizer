@@ -109,10 +109,10 @@ class LegacyRequest(StrictModel):
 
 class IngestResult(BaseModel):
     product_key: Key
-    received: int
-    inserted: int
-    duplicates: int
-    source_links_added: int
+    received: int = Field(ge=0)
+    inserted: int = Field(ge=0)
+    duplicates: int = Field(ge=0)
+    source_links_added: int = Field(ge=0)
 
 
 class AnalysisResult(BaseModel):
@@ -152,6 +152,7 @@ class AnswerResult(BaseModel):
     evidence: list[dict]
     generation: dict
     retrieval: str
+    aspect_findings: list[dict] = Field(default_factory=list)
     answer: str
 
 
@@ -243,8 +244,10 @@ def create_app(database_url=None, api_key=None, provider=None) -> FastAPI:
         return {"status": "ok", "version": ANALYSIS_VERSION}
 
     @app.get("/api/v1/products", dependencies=[Depends(guard)])
-    def products(intelligence: Intelligence = Depends(service)):
-        return intelligence.corpus.list_products()
+    def products(q: str = Query("", max_length=120), limit: int | None = Query(None, ge=1, le=100),
+                 offset: int = Query(0, ge=0), order: Literal["key", "coverage"] = "key",
+                 intelligence: Intelligence = Depends(service)):
+        return intelligence.corpus.list_products(q.strip(), limit, offset, order)
 
     def ingest_checked(batch, intelligence):
         try:
@@ -312,12 +315,14 @@ def create_app(database_url=None, api_key=None, provider=None) -> FastAPI:
     def browse(product_key: Annotated[str, Query(pattern=PRODUCT_KEY)], offset: int = Query(0, ge=0),
                limit: int = Query(30, ge=1, le=100), text: str = Query("", max_length=200),
                language: str = Query("", max_length=30), rating: float | None = Query(None, ge=1, le=5),
+               review_id: str | None = Query(None, pattern=r"^[0-9a-f]{64}$"),
                intelligence: Intelligence = Depends(service)):
         _, version, rows, history = intelligence.corpus.snapshot(product_key)
         if version is None:
             raise HTTPException(404, "No collected reviews for this product")
         records = intelligence.review_set(product_key, rows, history)
         filtered = [row for row in records if text.casefold() in row["text"].casefold()
+                    and (review_id is None or row["review_id"] == review_id)
                     and (not language or row["language"] == language)
                     and (rating is None or row["rating"] == rating)]
         return {"dataset_version": version, "total": len(filtered), "offset": offset,

@@ -1,0 +1,43 @@
+{
+  "source": {
+    "source_url": "https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023/resolve/2aa726ef444e72c6a1364c4baa0bcdfb1de55db6/raw/review_categories/Digital_Music.jsonl",
+    "revision": "2aa726ef444e72c6a1364c4baa0bcdfb1de55db6",
+    "rows": 10000,
+    "sha256": "5c886c1d0b191d8f2f73a52791044842f8f7b236764cd29bb3e7a6957ccbed4a",
+    "sample": "raw prefix with original line numbers, not representative"
+  },
+  "sampling": "published raw prefix; seeded title queries from highest-coverage eligible variants",
+  "judgments": "known-item review titles with exact normalized review-text identity; weak retrieval labels",
+  "cutoff": 5,
+  "review_records": 9997,
+  "products": 8103,
+  "source_checked_review_records": 354,
+  "products_evaluated": 25,
+  "queries": 75,
+  "summary_smoke": {
+    "collected_reviews": 30,
+    "rated_reviews": 30,
+    "cited_reviews": 5,
+    "assessed_reviews": 0
+  },
+  "encoder_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+  "metrics": {
+    "bm25": {
+      "recall": 0.59,
+      "mrr": 0.464889,
+      "ndcg": 0.49079
+    },
+    "dense": {
+      "recall": 0.693333,
+      "mrr": 0.509778,
+      "ndcg": 0.547366
+    },
+    "hybrid_diverse": {
+      "recall": 0.746667,
+      "mrr": 0.545111,
+      "ndcg": 0.587681
+    }
+  },
+  "seed": 2026,
+  "wall_seconds": 31.009
+}
