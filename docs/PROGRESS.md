@@ -8,6 +8,7 @@
 - Added bounded catalog search and ASIN lookup, full-corpus aspect findings in Q&A, and exact review navigation from citations. The desktop and mobile Playwright fixtures exercise the updated workspace.
 - Ran the authenticated PostgreSQL and Redis Compose stack with two API workers. The first integrated smoke exposed undefined PostgreSQL insert row counts. Review and job writes now use returned IDs, and the authenticated smoke passed after rebuilding.
 - Ran local Ollama against two questions on the real pilot and verified all returned excerpts and metadata against stored sources.
+- Verified the live pilot at 390 px in Chromium. ASIN search, the accessible product selector, a 27-review analysis, and cited answers worked with the local E5 index and Ollama service.
 - Ran 20 tests with the pinned FastAPI, SQLAlchemy and Pydantic dependencies. Live marketplace collection, production fraud scoring, and multilingual annotated ABSA remain open.
 - Finished the Ott v1.4 held-out hotel benchmark. Calibrated character n-grams reached .8937 macro-F1 and .0828 Brier on 320 test reviews. Marketplace manipulation assessment remains separate from this non-commercial research corpus.
 - Witnessed Redis cache degradation and verified analysis continuity. Restarted the API and verified persisted jobs and corpus versions. Built and ran the stack again with the updated web dependencies. A scan of the final image's 22 Python application packages found no OSV advisories.

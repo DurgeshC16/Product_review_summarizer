@@ -34,6 +34,7 @@ async function run() {
     await page.getByLabel("Find a collected product").fill("browser-fixture");
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.getByText("1 collected product variant(s) shown.", { exact: true }).waitFor();
+    await page.getByRole("combobox", { name: "Collected product", exact: true }).waitFor();
     assert.equal(await page.locator("#records img").count(), 0);
     await page.getByRole("button", { name: "Appearance" }).click();
     assert.match(await page.locator("html").getAttribute("data-theme"), /^(dark|light)$/);
