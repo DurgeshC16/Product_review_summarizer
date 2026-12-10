@@ -41,6 +41,7 @@ The Amazon adapter uses visible review elements and skips explicitly mismatched 
 
 ## Documentation
 
+- [Numbered project report and reading order](docs/00-READING-ORDER.md)
 - [Architecture and deployment](docs/ARCHITECTURE.md)
 - [Data preparation and dataset cards](docs/DATA.md)
 - [API and browser demo](docs/API.md)

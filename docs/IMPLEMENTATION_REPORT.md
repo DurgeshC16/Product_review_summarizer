@@ -1,5 +1,7 @@
 # Implementation report
 
+The [numbered project record](00-READING-ORDER.md) consolidates the implementation history, measurements, and latest workspace verification. See [the final project report](07-final-project-report.md) for current capability and validation status.
+
 ## Continuation
 
 The network-enabled continuation imported a real Amazon Reviews 2023 pilot, measured sparse and multilingual dense retrieval on source-linked title queries, evaluated trained aspect models on MAMS, and trained calibrated text baselines on the hotel-disjoint Ott benchmark. It verified local Ollama selection and ran the authenticated Compose overlay with PostgreSQL, Redis and two workers. The updated workspace supports catalog search, full-corpus aspect findings in Q&A and exact review navigation from citations. Details, scores, plots and reproduction commands are in [current results](RESULTS.md), [progress](PROGRESS.md) and [operations](OPERATIONS.md).

@@ -1,5 +1,11 @@
 # Progress
 
+## Workspace refresh and project record
+
+- Added keyboard-accessible views for overview, evidence, assistant, comparison and activity. Catalog cards, exact review navigation, dialog-based import and settings, and variant-specific export now support the review workflow. The extension can hand off the selected variant in its workspace link.
+- Verified the expanded Chromium fixture and real Amazon pilot. The real-pilot browser exercised a deep link, 27-review analysis, cited Q&A, and 320 px and 390 px layouts. The 20 Python tests passed.
+- Created the [numbered project record](00-READING-ORDER.md) for the baseline audit, platform implementation, experiments, deployment, UI refresh and final outcomes.
+
 ## Continuation with network and Docker access
 
 - Verified that the remote exposes one branch, `main` at `68d0c0a`. Continued on `feat/review-intelligence`.
