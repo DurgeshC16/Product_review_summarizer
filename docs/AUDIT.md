@@ -32,3 +32,16 @@ The MV3 content script ran on every host, constructed a marketplace or title-der
 | Documentation | README documented the synthetic fallback but implied live website support. The demo script prescribed a predetermined rating drop, flagged count and comparative improvement unsupported by this baseline. |
 
 The new production entry point must have a clean data boundary. Legacy state, pickles, mock results and similarity-based pseudo-labels cannot be migrated as verified customer evidence.
+
+## Shopping copilot baseline
+
+The second audit compared `prototype-baseline` (`68d0c0a` locally, tree-equivalent to published `9f518a6`) with published `main` at `f98de85`. Both remotes exposed one branch. Local `feat/review-intelligence` had the same tree as the published baseline and a clean working tree. The original prototype automatically injected on all sites and used synthetic fallbacks. The published platform has user-triggered MV3 capture, a variant-scoped SQL corpus, versioned APIs, optional Redis and Ollama, and a browser workspace with Q&A and exact evidence.
+
+| Area | Verified baseline |
+| --- | --- |
+| Marketplace | `capture.js` takes up to 100 rendered reviews from one document. Amazon can capture rating, text, stable review ID, permalink and badge; date, title, media and helpfulness are missing. Flipkart requires `itemprop=review` and a matching PID attribute, and extracts text only. There is no incremental review-page workflow or independently verified live compatibility. |
+| Extension | `popup.js` validates localhost HTTP origins, injects once on explicit click and imports to `/api/v1/reviews`. The popup does not show review intelligence. It links to the dashboard and persists no shopper preferences or tab-scoped product state. |
+| Serving | Database-generated provenance and counts are real, with unassessed risk and no adjusted rating when models are ineligible. Rule-based aspects, BM25 and optional dense Q&A rank collected text. There is no shopper-intent or suitability endpoint. |
+| Research | Synthetic graph and fusion studies, Amazon Reviews 2023 retrieval pilot, MAMS and Ott experiments remain separate from serving. The frozen MiniLM diagnostic predicted zero positives at 0.5. The existing retrieval pilot uses source-derived targets and does not validate personalized relevance with independent judges. |
+
+The 20 API tests and both Chromium browser scripts passed on the baseline. `python -m eval.profile_api --reviews 2000 --runs 7` measured 2,243.91 inserted fixture rows/s, 134.75 ms median analysis and 166.80 ms maximum analysis with in-process TestClient and SQLite. These are synthetic load measurements. Earlier real-data results concern the published Amazon dataset, not marketplace DOM extraction. See [the execution plan](NEXT_VERSION_PLAN.md).
