@@ -66,7 +66,9 @@ button.addEventListener("click", async () => {
     if (!response.ok) throw new Error("The backend rejected this batch (" + response.status + ").");
     const counts = await response.json();
     message.textContent = counts.inserted + " added · " + counts.duplicates + " already present · visible coverage only.";
-    workspace.href = backend + "/";
+    const destination = new URL("/", backend);
+    destination.searchParams.set("product", counts.product_key);
+    workspace.href = destination.href;
     workspace.hidden = false;
   } catch (error) {
     message.textContent = error.name === "TimeoutError" ? "The backend request timed out." :
