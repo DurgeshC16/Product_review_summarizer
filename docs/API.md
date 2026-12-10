@@ -15,6 +15,8 @@ The OpenAPI reference is at `/docs` with the machine-readable schema at `/openap
 | `POST /api/v1/jobs/{id}/cancel` | Cancel queued or in-progress publication. Terminal results remain available |
 | `POST /api/v1/answer` | Retrieve supporting excerpts and corpus-level counts for named aspects, with exact review citations |
 | `POST /api/v1/compare` | Compare two to four independent `product_keys` |
+| `POST /api/v1/shopping/intent` | Parse a shopping description into editable priorities, category, use cases and explicitly stated budget |
+| `POST /api/v1/shopping/discover` | Rank variant-scoped evidence with preferences and filters, including review metadata coverage, qualitative fit and reported-duration findings |
 | `POST /api/summarize` | Legacy input compatibility with `product_id`, `platform`, optional market and title. Missing data returns `unavailable` |
 
 Example import of a file you are permitted to process:
@@ -29,3 +31,5 @@ An empty product produces a 404 in the v1 analysis endpoint. A small collection 
 Source-specific metadata is optional. A graph edge requires a stable pseudonymous identity. Missing fraud assessment appears as a null probability. Overall rating includes the complete rated snapshot, while `top_k` only controls representative evidence. The optional provider response changes evidence ordering or selection and can never supply ratings, counts or source URLs.
 
 For a browser demonstration follow [DEMO.md](../DEMO.md). Use an explicitly identified test database if exercising fixtures.
+
+Shopping discovery accepts `product_key`, `priorities` with `aspect`, `weight` (1–5) and `required`, and optional `query`, `verified_only`, `detailed_only`, `long_term_only`, `media_only`, `opinion`, `language`, `published_since`, `aspect`, `offset` and `limit`. The aspect names are returned by the intent endpoint. Posted date-only evidence uses `published_date` (ISO calendar date); it has no fabricated timestamp. `/api/v1/answer` accepts `use_provider: false` for a retrieval-first answer and defaults to its existing provider behavior for other clients.

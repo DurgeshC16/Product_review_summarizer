@@ -21,12 +21,12 @@ The published-data evaluation used 9,997 Amazon Reviews 2023 records and indepen
 
 ## Browser extension
 
-1. Open `chrome://extensions`, enable Developer mode, and select **Load unpacked**.
-2. Select the repository's `extension` folder.
-3. Open a supported marketplace listing in Chrome. Open the extension and select **Import visible reviews** if collection is permitted.
-4. Open the analysis workspace from the extension and select the collected variant.
+1. In Chrome 116 or newer, open `chrome://extensions`, enable Developer mode, and select **Load unpacked**. Choose the `extension` folder and pin **Shopping Copilot**.
+2. Select the toolbar icon. In **Connection and marketplace access**, connect to a local backend or enter the origin and token for a private HTTPS service.
+3. On a permitted Amazon product page, confirm that you may send the rendered reviews to your backend and select **Analyze this page**. For already imported data, use **Browse collected products** in the panel.
+4. Describe what matters to you, adjust the suggested priorities, and inspect the matching reviews. Save variants to compare them across tabs. The full dashboard remains available under **Open advanced workspace**.
 
-The Amazon adapter uses visible review elements and skips explicitly mismatched variants. Flipkart capture is restricted to attributed structured review elements and may return no accessible reviews. Marketplace layout coverage has not been verified live. You can import permitted files for both platforms.
+Amazon India and attributable Flipkart layouts are covered by authored browser fixtures. Live marketplace capture has not been validated. The panel can also analyze permitted CSV and JSONL collections imported through the dashboard. See the [shopping release and deployment guide](docs/SHOPPING_RELEASE.md) for permissions, packaging, validation and measured results.
 
 ## What is available
 
