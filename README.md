@@ -4,6 +4,8 @@ Review Intelligence analyzes review collections that you import or collect with 
 
 ## Run locally
 
+The [complete setup guide](docs/SETUP.md) covers the backend, Chrome installation, and a review-file demo from a fresh clone.
+
 From the repository root with Python 3.10–3.12:
 
 ```powershell
