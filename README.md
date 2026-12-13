@@ -56,3 +56,7 @@ Amazon India and attributable Flipkart layouts are covered by authored browser f
 Run the default suite with `python -m pytest -q`. The previous prototype remains available in Git history. Its research scripts and result files are historical development artifacts. The new workflow uses the documented `eval` entry points and the tests under `tests/platform` and `tests/browser`.
 
 The platform builds on the original semester project co-developed by Niraj Chavan and Durgesh Chaudhari.
+
+## License
+
+The project source code and documentation are available under the [MIT License](LICENSE). Third-party dependencies, models, and review datasets are governed by their respective licenses and terms. See [data preparation and dataset cards](docs/DATA.md) for dataset provenance and usage information.
